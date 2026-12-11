@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gambit Hand tests</title>
+<meta name="claude:search" content="Engine tests and a balance simulator for the Gambit Hand prototype. Unit tests check poker hand evaluation with dice wilds, chess-style movement and combat; a greedy bot plays hundreds of battles to report win rates, battle length and which poker hands get played.">
+<link href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#16110e;color:#efe4cc;font:15px/1.5 system-ui,-apple-system,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 40px;display:grid;gap:18px}
+h1,h2{font-family:'Jersey 10',monospace;font-weight:600;margin:0;line-height:1.1}
+h1{font-size:36px;color:#f3c64a}
+section{background:#211913;border:1px solid #45352a;border-radius:10px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.t{display:flex;gap:8px;font-size:14px}.t.ok b{color:#8be89a}.t.no b{color:#ff6b5a}
+.card{background:#2b211a;border-radius:8px;padding:12px}
+.card h3{margin:0 0 6px;font:400 22px 'Jersey 10',monospace}
+.big{font:400 36px 'Jersey 10',monospace;color:#f3c64a}
+.bars div{display:grid;grid-template-columns:8em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:13px}
+.bars i{display:block;height:10px;background:#f3c64a;border-radius:2px;min-width:2px}
+.bars.b2 i{background:#7fd3ff}
+button,select{font:inherit;min-height:44px;padding:0 14px;border-radius:8px;border:0;background:#3c2e23;color:#efe4cc;cursor:pointer}
+button.main{background:#f3c64a;color:#2a1a08}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:#b3a387}
+pre{white-space:pre-wrap;color:#ff8f80;font-size:12px;overflow-x:auto}
+a{color:#f3c64a}
+</style>
+</head>
+<body>
+<main>
+  <h1>Gambit Hand — engine tests</h1>
+  <p class="mut" style="margin:0">Rules engine checks, then a greedy bot that plays many seeded battles. <a href="index.html">Back to the game</a></p>
+  <section><h2 id="th">Unit tests</h2><div id="tests" class="grid" style="margin-top:10px"></div></section>
+  <section>
+    <h2>Balance simulator</h2>
+    <div class="row" style="margin:10px 0">
+      <label>Battles per encounter <select id="n"><option>50</option><option selected>150</option><option>400</option></select></label>
+      <label>Pairs summon <select id="pairs"><option value="0">Any piece</option><option value="1">Footmen and Riders only</option></select></label>
+      <label>Hand <select id="hs"><option>7</option><option>8</option></select></label>
+      <label>Dice <select id="dc"><option>2</option><option>3</option></select></label>
+      <button class="main" id="go">Run simulation</button>
+    </div>
+    <div id="sim" class="grid"></div>
+    <div id="run" style="margin-top:12px"></div>
+  </section>
+</main>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/sim.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const res = GH_SIM.runTests();
+  const pass = res.filter(r => r.ok).length;
+  $('th').textContent = `Unit tests — ${pass}/${res.length} pass`;
+  $('tests').innerHTML = res.map(r => `<div class="t ${r.ok ? 'ok' : 'no'}"><b>${r.ok ? 'pass' : 'FAIL'}</b><span>${esc(r.name)}</span>${r.err ? `<pre>${esc(r.err)}</pre>` : ''}</div>`).join('');
+  window.__tests = res;
+  const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length) : 0;
+  function bars(obj, cls) {
+    const rows = Object.entries(obj).sort((a, b) => GH_DATA.hands[b[0]].strength - GH_DATA.hands[a[0]].strength);
+    const tot = rows.reduce((a, r) => a + r[1], 0) || 1;
+    return `<div class="bars ${cls || ''}">` + rows.map(([k, n]) => `<div><span>${esc(GH_DATA.hands[k].name)}</span><i style="width:${100 * n / tot}%"></i><span>${Math.round(100 * n / tot)}%</span></div>`).join('') + '</div>';
+  }
+  function go() {
+    const n = +$('n').value;
+    const opts = { pairsLow: $('pairs').value === '1', handSize: +$('hs').value, dice: +$('dc').value };
+    const out = {};
+    $('sim').innerHTML = Object.keys(GH_DATA.encounters).map(enc => {
+      const r = GH_SIM.simulate({ encounter: enc, n, opts });
+      out[enc] = r;
+      const e = GH_DATA.encounters[enc];
+      return `<div class="card"><h3>${esc(e.name)} · ${esc(e.kind)}</h3>
+        <div class="big">${Math.round(100 * r.wins / Math.max(1, r.battles))}% wins</div>
+        <p class="mut" style="margin:4px 0 10px">Fresh 20 HP Hero · avg ${avg(r.turns).toFixed(1)} turns to win · avg HP lost ${avg(r.hpLost).toFixed(1)} · timeouts ${r.timeouts}${r.errors.length ? ` · <b style="color:#ff6b5a">${r.errors.length} errors</b>` : ''}</p>
+        <p style="margin:0 0 4px">Hands the bot played</p>${bars(r.hands)}
+        <p style="margin:10px 0 4px">Best hand available at turn start</p>${bars(r.bestAvail, 'b2')}
+        ${r.errors.length ? `<pre>${esc(r.errors.slice(0, 3).join('\n'))}</pre>` : ''}</div>`;
+    }).join('');
+    const rr = GH_SIM.simulateRun(Math.max(30, n / 2 | 0), opts);
+    $('run').innerHTML = `<div class="card"><h3>Full run (Raid → Elite → Goblin King, HP carries over)</h3>
+      <div class="big">${Math.round(100 * rr.wins / rr.n)}% of runs won</div>
+      <p class="mut" style="margin:4px 0 0">${rr.n} runs · reached Elite ${rr.reached[1]} · reached Boss ${rr.reached[2]} · avg HP left on a win ${avg(rr.hpEnd).toFixed(1)}</p></div>`;
+    window.__sim = { out, run: rr };
+  }
+  $('go').addEventListener('click', go);
+  setTimeout(go, 50);
+}
+</script>
+</body>
+</html>
