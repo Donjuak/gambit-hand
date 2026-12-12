@@ -15,11 +15,11 @@
 <meta name="claude:search" content="Gambit Hand is a playable roguelite prototype where you play poker hands to summon and command chess pieces on a small 5 by 6 board against a goblin horde. Pick cards and wild dice to form pairs, straights and flushes, read the enemy's numbered intent arrows, and defeat the Warlord. A card-battler and chess tactics game in a dark tavern style with pixel lettering.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Handjet:wght@500&family=Jersey+10&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#16110e;--panel:#211913;--panel2:#2b211a;--line:#45352a;--ink:#efe4cc;--mut:#b3a387;
 --you:#ecdfc2;--blue:#3f74c9;--rust:#c4552b;--brown:#5b2f1c;--S:#a383f0;--H:#e8505a;--D:#f0a62e;--C:#25b9a5;
---gold:#f3c64a;--atk:#ff4d3d;--steel:#8fb6dd;--px:'Jersey 10','Handjet',ui-monospace,Menlo,monospace;
+--gold:#f3c64a;--atk:#ff4d3d;--steel:#8fb6dd;--px:'Jersey 10',ui-monospace,Menlo,monospace;
 --sym:'Noto Sans Symbols 2','Segoe UI Symbol','Apple Symbols','DejaVu Sans',sans-serif;--sans:system-ui,-apple-system,'Segoe UI',sans-serif}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -30,25 +30,6 @@ h1,h2,h3{font-weight:400;line-height:1.05;margin:0}
 a{color:var(--gold)}
 #app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px) minmax(0,1fr);gap:24px;max-width:1280px;margin:0 auto;padding:10px 16px 24px;align-items:start}
 @media(max-width:1020px){#app{grid-template-columns:minmax(0,1fr);max-width:500px}#col{order:-1}}
-/* side sheets: on phones and tablets the reference and log panels slide in from the edges */
-.handle,#scrim{display:none}
-@media(max-width:1020px){
-  #left,#right{position:fixed;top:0;bottom:0;z-index:26;width:min(86vw,380px);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:calc(6px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s;visibility:hidden;box-shadow:0 0 50px #000}
-  #left{left:0;transform:translateX(-102%);border-right:2px solid #5a4330}
-  #right{right:0;transform:translateX(102%);border-left:2px solid #5a4330}
-  .sheet-left #left,.sheet-right #right{transform:none;visibility:visible;transition:transform .26s cubic-bezier(.2,.8,.2,1)}
-  #scrim{display:block;position:fixed;inset:0;z-index:25;background:#0008;border:0;padding:0}
-  #scrim[hidden]{display:none}
-  .handle{display:flex;align-items:center;gap:6px;position:fixed;top:calc(40% - 60px);z-index:24;height:120px;width:24px;padding:0;border:2px solid #5a4330;background:#2b211a;color:var(--gold);font:17px/1 var(--px);cursor:pointer;justify-content:center;box-shadow:0 4px 14px #000a}
-  .handle span{writing-mode:vertical-rl;white-space:nowrap;letter-spacing:.5px}
-  #hLeft{left:0;border-left:0;border-radius:0 10px 10px 0}
-  #hLeft span{transform:rotate(180deg)}
-  #hRight{right:0;border-right:0;border-radius:10px 0 0 10px}
-  .handle{transition:left .26s cubic-bezier(.2,.8,.2,1),right .26s cubic-bezier(.2,.8,.2,1)}
-  .sheet-left #hLeft{left:min(86vw,380px);z-index:27}
-  .sheet-right #hRight{right:min(86vw,380px);z-index:27}
-  #board{width:min(100% - 52px,420px,calc((100svh - 455px) * 5 / 6))}
-}
 #col{display:flex;flex-direction:column;gap:8px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:8px}
 .panel h3{font-size:22px;margin-bottom:8px;color:var(--gold)}
@@ -74,7 +55,7 @@ a{color:var(--gold)}
 #info b{color:var(--ink);font-weight:600}
 
 /* board */
-#board{position:relative;width:min(100%,420px,calc((100svh - 455px) * 5 / 6));min-width:260px;aspect-ratio:5/6;margin:4px auto 2px;container-type:inline-size;border-radius:6px;box-shadow:0 0 0 3px #0c0806,0 0 0 6px #5a4330,0 0 0 8px #0c0806,0 20px 40px #000c;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
+#board{position:relative;width:min(100%,420px,calc((100dvh - 455px) * 5 / 6));min-width:260px;aspect-ratio:5/6;margin:4px auto 2px;container-type:inline-size;border-radius:6px;box-shadow:0 0 0 3px #0c0806,0 0 0 6px #5a4330,0 0 0 8px #0c0806,0 20px 40px #000c;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
 #tiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(6,1fr);border-radius:6px;overflow:hidden}
 .tile{position:relative}
 .tile span{position:absolute;left:3px;bottom:0;font-size:max(12px,3.2cqw);opacity:.32}
@@ -226,12 +207,8 @@ button:focus-visible{outline:3px solid #7fd3ff;outline-offset:2px}
 .box h2{font-size:42px}
 .box p{margin:0;font:16px/1.5 var(--sans);color:var(--ink)}
 .box .mut{color:var(--mut);font-size:14px}
-.ver{text-align:center;font-size:16px;margin:-4px 0 0;opacity:.7}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row .btn{flex:1 1 auto}
-.langsw{display:flex;justify-self:end;gap:0;border:2px solid #5a4330;border-radius:8px;overflow:hidden;margin-bottom:-6px}
-.langsw button{min-height:34px;min-width:46px;border:0;background:#1a130f;color:var(--mut);font:19px/1 var(--px);cursor:pointer}
-.langsw button.on{background:#5a4330;color:var(--ink)}
 .fanart{position:relative;height:120px;margin:4px auto 0;width:260px}
 .fanart .face{width:64px;height:90px;left:calc(50% - 32px + var(--i) * 38px);top:calc(14px + var(--i) * var(--i) * 4px);transform:rotate(calc(var(--i) * 9deg));animation:none;color:var(--S)}
 .fanart .face .r{font-size:30px}.fanart .face .s{font-size:16px;top:24px}.fanart .face .b{font-size:34px}
@@ -251,81 +228,7 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
 #toast.on{opacity:1;transform:translateX(-50%)}
 .shake{animation:shake .32s}
 @keyframes shake{20%{transform:translate(var(--a),calc(var(--a) * -.5))}40%{transform:translate(calc(var(--a) * -1),calc(var(--a) * .5))}60%{transform:translate(calc(var(--a) * .6),0)}80%{transform:translate(calc(var(--a) * -.4),0)}}
-@media (max-width:520px){#app{padding:calc(8px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}#board{width:min(100% - 52px,calc((100svh - 472px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 5 / 6))}#info{font-size:13px;min-height:0;padding:5px 8px}#ability .lbl{display:none}.die{width:42px;height:42px;padding:7px}#dice{gap:8px;padding-right:2px}#dicerow .btn.small{padding:0 8px}#prev{min-height:0;padding:6px 10px}#chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px;scroll-padding:0 10px}#chips::-webkit-scrollbar{display:none}.chip{flex:none;white-space:nowrap}#top{gap:2px}}
-/* M2: enhanced cards, dice faces, the run screens */
-.face .en{position:absolute;left:5px;bottom:6px;width:calc(var(--cw,64px) * .24);height:calc(var(--cw,64px) * .24);border-radius:50%;box-shadow:0 0 0 1px #000}
-.face.enh-gilded{box-shadow:inset 0 -4px 0 #d8caa8,inset 0 0 0 3px var(--gold),0 3px 0 #000b,0 0 0 1px #0008}
-.face.enh-gilded .en{background:var(--gold);box-shadow:inset -2px -2px 0 #b8902a,0 0 0 1px #000}
-.face.enh-steel{box-shadow:inset 0 -4px 0 #d8caa8,inset 0 0 0 3px var(--steel),0 3px 0 #000b,0 0 0 1px #0008}
-.face.enh-steel .en{border-radius:0;background:var(--steel);clip-path:polygon(50% 0,100% 18%,92% 62%,50% 100%,8% 62%,0 18%)}
-.face.enh-wild{box-shadow:inset 0 -4px 0 #d8caa8,inset 0 0 0 3px #c9a3ff,0 3px 0 #000b,0 0 0 1px #0008}
-.face.enh-wild .en{background:conic-gradient(var(--S) 0 25%,var(--H) 0 50%,var(--D) 0 75%,var(--C) 0)}
-.card.sel .face.enh-gilded,.card.sel .face.enh-steel,.card.sel .face.enh-wild{box-shadow:inset 0 -4px 0 #d8caa8,0 0 0 3px var(--gold),0 14px 16px #000b}
-.die .star{grid-area:1/1/4/4;place-self:center;font-size:26px;line-height:1;color:#b8902a}
-.die b span{margin-left:1px}
-.box.run{gap:12px}
-.box.wide{max-width:720px}
-.rhead{display:flex;align-items:center;gap:10px}.rhead h2{flex:1}.rhead .langsw{margin:0}
-.box h2 small{font-size:22px}
-.box h3{font-size:24px;color:var(--gold)}
-.runbar{background:#0f0b08aa;border-radius:10px;padding:8px 10px;display:grid;gap:6px}
-.rb1{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:20px}
-.rb1 .hpb{flex:1 1 180px}.rb1 .gold{display:flex;gap:5px;align-items:center;color:var(--gold)}.rb1 b{color:var(--gold);font-weight:400}
-.rb2{font:14px/1.4 var(--sans)}
-.shopline{font-size:22px}
-.row.sticky{position:sticky;bottom:-16px;z-index:2;background:var(--panel);margin:0 -8px -8px;padding:10px 8px;border-top:1px solid var(--line)}
-.ag{font-family:var(--sym);margin-right:2px}
-.rlist{display:grid;gap:4px}
-.rl{display:flex;gap:8px;align-items:center;font:14px/1.35 var(--sans);color:var(--mut)}
-.rl b{font:19px var(--px);color:var(--ink);font-weight:400;margin-right:4px}
-.ri{flex:none;width:30px;height:30px;border-radius:8px;background:#3a2c20;box-shadow:inset 0 0 0 2px #6b5236;display:grid;place-items:center;font-family:var(--sym);font-size:18px;color:var(--gold)}
-.ri.big{width:46px;height:46px;font-size:28px}
-.ri.pcg{background:var(--you);color:#203457;box-shadow:inset 0 -3px 0 #c9b993,0 0 0 2px var(--blue);border-radius:50%}
-.ri.hl{color:var(--H)}
-.dview{display:grid;gap:4px}
-.drow{display:grid;grid-template-columns:3.3em repeat(6,minmax(0,32px));gap:4px;align-items:center}.drow .mut{font-size:15px;color:var(--mut)}
-.dview.pick .drow{grid-template-columns:3.3em repeat(6,minmax(0,44px))}
-.mf{position:relative;width:32px;height:32px;border-radius:6px;border:0;background:#f4ecda;color:#2a1d15;font:20px/1 var(--px);display:grid;place-items:center;box-shadow:inset 0 -3px 0 #cdbf9f;padding:0;cursor:pointer}
-.mf:disabled{cursor:default;opacity:1}
-.mf.star{color:#b8902a}
-.mf i{position:absolute;right:-4px;top:-6px;font-style:normal;font-size:14px;background:#0b0806;border-radius:4px;padding:0 2px;line-height:1.2}
-.mf.on{box-shadow:inset 0 -3px 0 #cdbf9f,0 0 0 3px var(--gold);transform:translateY(-2px)}
-.mf.big{width:44px;height:44px;font-size:24px}
-.dview.pick .mf{width:100%;height:auto;aspect-ratio:1;font-size:24px}
-.map{list-style:none;margin:0;padding:0;display:grid;gap:4px;position:relative}
-.map li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#1a130f;border:1px solid #3a2c20}
-.map li .ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--sym);font-size:20px;background:#3a2c20;color:var(--ink)}
-.map li.k-elite .ic{background:#6a3a20}.map li.k-boss .ic{background:#9e2f22;color:#ffd9a0}.map li.k-shop .ic{background:#5c4a1c;color:var(--gold)}.map li.k-fork .ic{background:#3c3557;color:#d9c8ff;font-family:var(--px)}
-.map li.done{opacity:.55}
-.map li.now{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 18px #f3c64a33;background:#251b13}
-.map .nd{flex:1;display:grid;gap:6px;font-size:19px}
-.map .nd small{font:13px var(--sans);color:var(--mut)}
-.map .nd small.ok{color:#8be89a}
-.map .nd p.mut{font-size:13px}
-.opts2{display:grid;gap:8px}
-.opt{display:flex;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid #57412f;background:#2f241c;cursor:pointer;min-height:64px;box-shadow:0 2px 0 #000b}
-.opt:hover:not(:disabled){background:#3d2f24;border-color:var(--gold)}
-.opt:disabled{opacity:.5;cursor:default}
-.opt .ot{flex:1;display:grid;gap:2px}
-.opt .ot b{font-weight:400;font-size:21px;color:var(--ink)}
-.opt .ot span{font:14px/1.35 var(--sans);color:var(--mut)}
-.opt .price{display:flex;align-items:center;gap:5px;font-size:22px;color:var(--gold)}
-.opt .why{font:13px var(--sans);color:#ff8f80}
-.opt.ev{min-height:52px}
-.evtext{font-style:italic;color:var(--mut)!important}
-.mcard{position:relative;flex:none;width:44px;height:62px;border:0;padding:0;background:none;--cw:44px;cursor:pointer}
-.mcard:disabled{cursor:default}
-.mcard .face{animation:none}
-.mcard .face .r{font-size:19px;left:4px}.mcard .face .s{font-size:11px;top:19px;left:4px}.mcard .face .b{font-size:22px;right:3px;bottom:3px}.mcard .face .pc2{font-size:10px;right:3px;top:3px}
-.mcard .face .en{left:4px;bottom:4px;width:11px;height:11px}
-.mcard.on .face{box-shadow:inset 0 -4px 0 #d8caa8,0 0 0 3px var(--atk),0 6px 10px #000b;transform:translateY(-4px)}
-.mcard.tiny{width:32px;height:45px;--cw:32px}.mcard.tiny .face .r{font-size:14px}.mcard.tiny .face .s{font-size:9px;top:14px}.mcard.tiny .face .b{font-size:15px}.mcard.tiny .face .pc2{display:none}
-.deckg{display:grid;gap:8px}
-.dsuit{display:grid;gap:4px}
-.dh{font-size:20px}
-.dcards{display:flex;flex-wrap:wrap;gap:4px}
-@media (max-width:520px){.box{padding:16px 14px}.box h2{font-size:34px}.map li{padding:6px 8px}.opt{padding:8px 10px}.mcard{width:38px;height:54px;--cw:38px}.mcard .face .r{font-size:16px}.mcard .face .b{font-size:18px}.mcard .face .s{top:16px}}
-.offboard #app,.offboard .handle{visibility:hidden}
+@media (max-width:520px){#app{padding:calc(8px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}#board{width:min(100%,calc((100dvh - 472px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 5 / 6))}#info{font-size:13px;min-height:0;padding:5px 8px}#ability .lbl{display:none}.die{width:42px;height:42px;padding:7px}#dice{gap:8px;padding-right:2px}#dicerow .btn.small{padding:0 8px}#prev{min-height:0;padding:6px 10px}#top{gap:2px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -356,7 +259,7 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
         <button class="btn small" id="menuBtn">Menu</button>
       </div>
       <div class="r2">
-        <div class="hpb you"><span id="heroLbl">Hero</span><div class="bar"><i id="heroBar"></i></div><span id="heroHp">20</span></div>
+        <div class="hpb you"><span>Hero</span><div class="bar"><i id="heroBar"></i></div><span id="heroHp">20</span></div>
         <div id="turnbox"><b id="turn">Turn 1</b><span id="fog">Fog in 8</span></div>
         <div class="hpb foe"><span id="foeHp">5</span><div class="bar"><i id="foeBar"></i></div><span id="foeName">Warlord</span></div>
       </div>
@@ -386,34 +289,25 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
 
   <aside id="right" class="side">
     <div class="panel">
-      <h3 id="heroName">Warlock <span style="color:var(--S)">♠</span></h3>
-      <p style="margin:0" id="heroText">Every ♠ card you play in a Gambit adds 1 charge. At 6, Soul Drain destroys any enemy unit and heals your Hero 1. It costs no cards and does not use your Gambit.</p>
-      <div class="stats" style="margin-top:10px"><span><span id="deckL">Deck</span> <b id="deckN">0</b></span><span><span id="discL">Discard</span> <b id="discN">0</b></span><span><span id="armyL">Army</span> <b id="armyN">0</b>/8</span></div>
-    </div>
-    <div class="panel" id="relicPanel" hidden>
-      <h3 id="relicH">Relics</h3>
-      <div class="rlist" id="relics"></div>
+      <h3>Warlock <span style="color:var(--S)">♠</span></h3>
+      <p style="margin:0">Every ♠ card you play in a Gambit adds 1 charge. At 6, Soul Drain destroys any enemy unit and heals your Hero 1. It costs no cards and does not use your Gambit.</p>
+      <div class="stats" style="margin-top:10px"><span>Deck <b id="deckN">0</b></span><span>Discard <b id="discN">0</b></span><span>Army <b id="armyN">0</b>/8</span></div>
     </div>
     <div class="panel">
-      <h3 id="logH">Battle log</h3>
+      <h3>Battle log</h3>
       <ul id="log"></ul>
     </div>
     <div class="panel">
-      <h3 id="toolsH">Playtest tools</h3>
-      <p style="margin:0 0 8px" id="keys">Keys: <b>Enter</b> play · <b>E</b> end turn · <b>M</b> mulligan · <b>Esc</b> clear.</p>
-      <p style="margin:0"><a href="tests.html" id="testsLink">Engine tests and balance simulator</a></p>
+      <h3>Playtest tools</h3>
+      <p style="margin:0 0 8px">Keys: <b>Enter</b> play · <b>E</b> end turn · <b>M</b> mulligan · <b>Esc</b> clear.</p>
+      <p style="margin:0"><a href="tests.html">Engine tests and balance simulator</a></p>
     </div>
   </aside>
 </div>
-<button class="handle" id="hLeft" aria-controls="left" aria-expanded="false"><span>Gambits</span></button>
-<button class="handle" id="hRight" aria-controls="right" aria-expanded="false"><span>Run</span></button>
-<button id="scrim" hidden aria-label="Close"></button>
 <div id="modal" hidden></div>
 <div id="toast" role="status"></div>
-<script src="js/data.js?v=9"></script>
-<script src="js/i18n.js?v=9"></script>
-<script src="js/engine.js?v=9"></script>
-<script src="js/run.js?v=9"></script>
-<script src="js/game.js?v=9"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>

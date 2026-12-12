@@ -48,10 +48,9 @@ a{color:#f3c64a}
     <div id="run" style="margin-top:12px"></div>
   </section>
 </main>
-<script src="js/data.js?v=9"></script>
-<script src="js/engine.js?v=9"></script>
-<script src="js/run.js?v=9"></script>
-<script src="js/sim.js?v=9"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/sim.js"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -86,14 +85,7 @@ a{color:#f3c64a}
     $('run').innerHTML = `<div class="card"><h3>Full run (Raid → Elite → Goblin King, HP carries over)</h3>
       <div class="big">${Math.round(100 * rr.wins / rr.n)}% of runs won</div>
       <p class="mut" style="margin:4px 0 0">${rr.n} runs · reached Elite ${rr.reached[1]} · reached Boss ${rr.reached[2]} · avg HP left on a win ${avg(rr.hpEnd).toFixed(1)}</p></div>`;
-    const m2 = GH_SIM.simulateM2(Math.max(20, n / 5 | 0), opts);
-    const st = [0, 1, 2, 3, 4, 5, 6].map(k => `${k + 1}: ${m2.reached[k] || 0} in, ${m2.diedAt[k] || 0} died, avg HP in ${m2.reached[k] ? (m2.hpIn[k] / m2.reached[k]).toFixed(1) : '—'}`).join(' · ');
-    $('run').innerHTML += `<div class="card" style="margin-top:12px"><h3>M2 full run (7 stops: map, rewards, shop, events, relics)</h3>
-      <div class="big">${Math.round(100 * m2.wins / m2.n)}% of runs won</div>
-      <p class="mut" style="margin:4px 0 0">${m2.n} runs · avg HP left on a win ${avg(m2.hpEnd).toFixed(1)} · avg battles ${avg(m2.battles).toFixed(1)} · avg gold earned ${avg(m2.gold).toFixed(1)}</p>
-      <p class="mut" style="margin:4px 0 0">By stop (battles only): ${st}</p>
-      <p class="mut" style="margin:4px 0 0">Relics the bot ended with: ${esc(Object.entries(m2.relics).sort((a, b) => b[1] - a[1]).map(([k, v]) => GH_DATA.relics[k].name + ' ' + v).join(', '))}</p></div>`;
-    window.__sim = { out, run: rr, m2 };
+    window.__sim = { out, run: rr };
   }
   $('go').addEventListener('click', go);
   setTimeout(go, 50);
