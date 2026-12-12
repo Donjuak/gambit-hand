@@ -252,6 +252,80 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
 .shake{animation:shake .32s}
 @keyframes shake{20%{transform:translate(var(--a),calc(var(--a) * -.5))}40%{transform:translate(calc(var(--a) * -1),calc(var(--a) * .5))}60%{transform:translate(calc(var(--a) * .6),0)}80%{transform:translate(calc(var(--a) * -.4),0)}}
 @media (max-width:520px){#app{padding:calc(8px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}#board{width:min(100% - 52px,calc((100svh - 472px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 5 / 6))}#info{font-size:13px;min-height:0;padding:5px 8px}#ability .lbl{display:none}.die{width:42px;height:42px;padding:7px}#dice{gap:8px;padding-right:2px}#dicerow .btn.small{padding:0 8px}#prev{min-height:0;padding:6px 10px}#chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px;scroll-padding:0 10px}#chips::-webkit-scrollbar{display:none}.chip{flex:none;white-space:nowrap}#top{gap:2px}}
+/* M2: enhanced cards, dice faces, the run screens */
+.face .en{position:absolute;left:5px;bottom:6px;width:calc(var(--cw,64px) * .24);height:calc(var(--cw,64px) * .24);border-radius:50%;box-shadow:0 0 0 1px #000}
+.face.enh-gilded{box-shadow:inset 0 -4px 0 #d8caa8,inset 0 0 0 3px var(--gold),0 3px 0 #000b,0 0 0 1px #0008}
+.face.enh-gilded .en{background:var(--gold);box-shadow:inset -2px -2px 0 #b8902a,0 0 0 1px #000}
+.face.enh-steel{box-shadow:inset 0 -4px 0 #d8caa8,inset 0 0 0 3px var(--steel),0 3px 0 #000b,0 0 0 1px #0008}
+.face.enh-steel .en{border-radius:0;background:var(--steel);clip-path:polygon(50% 0,100% 18%,92% 62%,50% 100%,8% 62%,0 18%)}
+.face.enh-wild{box-shadow:inset 0 -4px 0 #d8caa8,inset 0 0 0 3px #c9a3ff,0 3px 0 #000b,0 0 0 1px #0008}
+.face.enh-wild .en{background:conic-gradient(var(--S) 0 25%,var(--H) 0 50%,var(--D) 0 75%,var(--C) 0)}
+.card.sel .face.enh-gilded,.card.sel .face.enh-steel,.card.sel .face.enh-wild{box-shadow:inset 0 -4px 0 #d8caa8,0 0 0 3px var(--gold),0 14px 16px #000b}
+.die .star{grid-area:1/1/4/4;place-self:center;font-size:26px;line-height:1;color:#b8902a}
+.die b span{margin-left:1px}
+.box.run{gap:12px}
+.box.wide{max-width:720px}
+.rhead{display:flex;align-items:center;gap:10px}.rhead h2{flex:1}.rhead .langsw{margin:0}
+.box h2 small{font-size:22px}
+.box h3{font-size:24px;color:var(--gold)}
+.runbar{background:#0f0b08aa;border-radius:10px;padding:8px 10px;display:grid;gap:6px}
+.rb1{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:20px}
+.rb1 .hpb{flex:1 1 180px}.rb1 .gold{display:flex;gap:5px;align-items:center;color:var(--gold)}.rb1 b{color:var(--gold);font-weight:400}
+.rb2{font:14px/1.4 var(--sans)}
+.shopline{font-size:22px}
+.row.sticky{position:sticky;bottom:-16px;z-index:2;background:var(--panel);margin:0 -8px -8px;padding:10px 8px;border-top:1px solid var(--line)}
+.ag{font-family:var(--sym);margin-right:2px}
+.rlist{display:grid;gap:4px}
+.rl{display:flex;gap:8px;align-items:center;font:14px/1.35 var(--sans);color:var(--mut)}
+.rl b{font:19px var(--px);color:var(--ink);font-weight:400;margin-right:4px}
+.ri{flex:none;width:30px;height:30px;border-radius:8px;background:#3a2c20;box-shadow:inset 0 0 0 2px #6b5236;display:grid;place-items:center;font-family:var(--sym);font-size:18px;color:var(--gold)}
+.ri.big{width:46px;height:46px;font-size:28px}
+.ri.pcg{background:var(--you);color:#203457;box-shadow:inset 0 -3px 0 #c9b993,0 0 0 2px var(--blue);border-radius:50%}
+.ri.hl{color:var(--H)}
+.dview{display:grid;gap:4px}
+.drow{display:grid;grid-template-columns:3.3em repeat(6,minmax(0,32px));gap:4px;align-items:center}.drow .mut{font-size:15px;color:var(--mut)}
+.dview.pick .drow{grid-template-columns:3.3em repeat(6,minmax(0,44px))}
+.mf{position:relative;width:32px;height:32px;border-radius:6px;border:0;background:#f4ecda;color:#2a1d15;font:20px/1 var(--px);display:grid;place-items:center;box-shadow:inset 0 -3px 0 #cdbf9f;padding:0;cursor:pointer}
+.mf:disabled{cursor:default;opacity:1}
+.mf.star{color:#b8902a}
+.mf i{position:absolute;right:-4px;top:-6px;font-style:normal;font-size:14px;background:#0b0806;border-radius:4px;padding:0 2px;line-height:1.2}
+.mf.on{box-shadow:inset 0 -3px 0 #cdbf9f,0 0 0 3px var(--gold);transform:translateY(-2px)}
+.mf.big{width:44px;height:44px;font-size:24px}
+.dview.pick .mf{width:100%;height:auto;aspect-ratio:1;font-size:24px}
+.map{list-style:none;margin:0;padding:0;display:grid;gap:4px;position:relative}
+.map li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#1a130f;border:1px solid #3a2c20}
+.map li .ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--sym);font-size:20px;background:#3a2c20;color:var(--ink)}
+.map li.k-elite .ic{background:#6a3a20}.map li.k-boss .ic{background:#9e2f22;color:#ffd9a0}.map li.k-shop .ic{background:#5c4a1c;color:var(--gold)}.map li.k-fork .ic{background:#3c3557;color:#d9c8ff;font-family:var(--px)}
+.map li.done{opacity:.55}
+.map li.now{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 18px #f3c64a33;background:#251b13}
+.map .nd{flex:1;display:grid;gap:6px;font-size:19px}
+.map .nd small{font:13px var(--sans);color:var(--mut)}
+.map .nd small.ok{color:#8be89a}
+.map .nd p.mut{font-size:13px}
+.opts2{display:grid;gap:8px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid #57412f;background:#2f241c;cursor:pointer;min-height:64px;box-shadow:0 2px 0 #000b}
+.opt:hover:not(:disabled){background:#3d2f24;border-color:var(--gold)}
+.opt:disabled{opacity:.5;cursor:default}
+.opt .ot{flex:1;display:grid;gap:2px}
+.opt .ot b{font-weight:400;font-size:21px;color:var(--ink)}
+.opt .ot span{font:14px/1.35 var(--sans);color:var(--mut)}
+.opt .price{display:flex;align-items:center;gap:5px;font-size:22px;color:var(--gold)}
+.opt .why{font:13px var(--sans);color:#ff8f80}
+.opt.ev{min-height:52px}
+.evtext{font-style:italic;color:var(--mut)!important}
+.mcard{position:relative;flex:none;width:44px;height:62px;border:0;padding:0;background:none;--cw:44px;cursor:pointer}
+.mcard:disabled{cursor:default}
+.mcard .face{animation:none}
+.mcard .face .r{font-size:19px;left:4px}.mcard .face .s{font-size:11px;top:19px;left:4px}.mcard .face .b{font-size:22px;right:3px;bottom:3px}.mcard .face .pc2{font-size:10px;right:3px;top:3px}
+.mcard .face .en{left:4px;bottom:4px;width:11px;height:11px}
+.mcard.on .face{box-shadow:inset 0 -4px 0 #d8caa8,0 0 0 3px var(--atk),0 6px 10px #000b;transform:translateY(-4px)}
+.mcard.tiny{width:32px;height:45px;--cw:32px}.mcard.tiny .face .r{font-size:14px}.mcard.tiny .face .s{font-size:9px;top:14px}.mcard.tiny .face .b{font-size:15px}.mcard.tiny .face .pc2{display:none}
+.deckg{display:grid;gap:8px}
+.dsuit{display:grid;gap:4px}
+.dh{font-size:20px}
+.dcards{display:flex;flex-wrap:wrap;gap:4px}
+@media (max-width:520px){.box{padding:16px 14px}.box h2{font-size:34px}.map li{padding:6px 8px}.opt{padding:8px 10px}.mcard{width:38px;height:54px;--cw:38px}.mcard .face .r{font-size:16px}.mcard .face .b{font-size:18px}.mcard .face .s{top:16px}}
+.offboard #app,.offboard .handle{visibility:hidden}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -316,6 +390,10 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
       <p style="margin:0" id="heroText">Every ♠ card you play in a Gambit adds 1 charge. At 6, Soul Drain destroys any enemy unit and heals your Hero 1. It costs no cards and does not use your Gambit.</p>
       <div class="stats" style="margin-top:10px"><span><span id="deckL">Deck</span> <b id="deckN">0</b></span><span><span id="discL">Discard</span> <b id="discN">0</b></span><span><span id="armyL">Army</span> <b id="armyN">0</b>/8</span></div>
     </div>
+    <div class="panel" id="relicPanel" hidden>
+      <h3 id="relicH">Relics</h3>
+      <div class="rlist" id="relics"></div>
+    </div>
     <div class="panel">
       <h3 id="logH">Battle log</h3>
       <ul id="log"></ul>
@@ -328,13 +406,14 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
   </aside>
 </div>
 <button class="handle" id="hLeft" aria-controls="left" aria-expanded="false"><span>Gambits</span></button>
-<button class="handle" id="hRight" aria-controls="right" aria-expanded="false"><span>Log</span></button>
+<button class="handle" id="hRight" aria-controls="right" aria-expanded="false"><span>Run</span></button>
 <button id="scrim" hidden aria-label="Close"></button>
 <div id="modal" hidden></div>
 <div id="toast" role="status"></div>
-<script src="js/data.js?v=8"></script>
-<script src="js/i18n.js?v=8"></script>
-<script src="js/engine.js?v=8"></script>
-<script src="js/game.js?v=8"></script>
+<script src="js/data.js?v=9"></script>
+<script src="js/i18n.js?v=9"></script>
+<script src="js/engine.js?v=9"></script>
+<script src="js/run.js?v=9"></script>
+<script src="js/game.js?v=9"></script>
 </body>
 </html>

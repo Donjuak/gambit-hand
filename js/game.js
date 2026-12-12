@@ -1,7 +1,7 @@
 // Gambit Hand — view. Reads engine state, sends commands, animates engine events.
 {
   'use strict';
-  const G = window.GH, DATA = window.GH_DATA, I18N = window.GH_I18N;
+  const G = window.GH, DATA = window.GH_DATA, I18N = window.GH_I18N, R = window.GH_RUN;
   const t = (s, v) => I18N.t(s, v), tr = s => I18N.tr(s);
   const $ = id => document.getElementById(id);
   const SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
@@ -17,11 +17,14 @@
   function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : (typeof d === 'object' ? Object.assign({}, d, v) : v); } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
 
-  const VERSION = 'version_3';
+  const VERSION = 'version_4';
   const DEF_OPTS = { handSize: 7, dice: 2, pairsLow: false, fogTurn: 9 };
   let OPTS = load('gh-opts', DEF_OPTS);
   let SOUND = load('gh-sound', true);
   let S = null, RUN = null, busy = false, sortBy = 'rank', previewDesc = null, hoverInfo = null;
+  let RUN_SNAP = null; // the run as it was when this battle began (for Restart / Retry)
+  let demo = false;    // the battle behind the title screen
+  const isRun = () => !!(RUN && RUN.mode === 'run');
   const sel = { cards: [], dice: [], piece: null, info: null };
   const pieceEls = new Map(), cardEls = new Map();
 
@@ -93,7 +96,7 @@
     txt('#menuBtn', 'Menu'); txt('#heroLbl', 'Hero'); txt('#end', 'End turn'); txt('#clear', 'Clear');
     txt('#ability .lbl', 'Drain'); txt('#logH', 'Battle log'); txt('#toolsH', 'Playtest tools');
     txt('#testsLink', 'Engine tests and balance simulator');
-    txt('#hLeft span', 'Gambits'); txt('#hRight span', 'Log');
+    txt('#hLeft span', 'Gambits'); txt('#hRight span', 'Run'); txt('#relicH', 'Relics');
     $('heroName').innerHTML = `${esc(DATA.heroes.warlock.name)} <span style="color:var(--S)">♠</span>`;
     $('heroText').textContent = t('Every ♠ card you play in a Gambit adds 1 charge. At 6, Soul Drain destroys any enemy unit and heals your Hero 1. It costs no cards and does not use your Gambit.');
     $('deckL').textContent = t('Deck'); $('discL').textContent = t('Discard'); $('armyL').textContent = t('Army');
@@ -109,22 +112,70 @@
   const randomSeed = () => Math.floor(Math.random() * 899999) + 100000;
 
   function startRun(mode, enc, seed) {
-    RUN = { mode, list: mode === 'run' ? DATA.gauntlet.slice() : [enc], stage: 0, seed: seed || randomSeed(), opts: Object.assign({}, OPTS), hp: null, gold: 0, log: [] };
+    if (mode === 'run') {
+      RUN = R.newRun({ seed: seed || randomSeed(), opts: Object.assign({}, OPTS) });
+      S = null; resetBoard(); saveGame(); showRun();
+      return;
+    }
+    RUN = { mode, list: [enc], stage: 0, seed: seed || randomSeed(), opts: Object.assign({}, OPTS), hp: null, gold: 0, log: [] };
     startBattle();
   }
 
-  function startBattle() {
-    const enc = RUN.list[RUN.stage];
-    RUN.hpAtStart = RUN.hp; RUN.goldAtStart = RUN.gold;
-    S = G.newBattle({ encounter: enc, seed: RUN.seed + RUN.stage * 7919, opts: RUN.opts, heroHp: RUN.hp, gold: RUN.gold });
-    sel.cards = []; sel.dice = []; sel.piece = null; sel.info = null;
+  function resetBoard() {
+    document.body.classList.toggle('offboard', !S);
+    sel.cards = []; sel.dice = []; sel.piece = null; sel.info = null; chipSig = '';
     pieceEls.forEach(el => el.remove()); pieceEls.clear();
     cardEls.forEach(el => el.remove()); cardEls.clear();
-    $('log').innerHTML = '';
-    log(DATA.encounters[enc].name + (RUN.list.length > 1 ? t(' (battle {a} of {b})', { a: RUN.stage + 1, b: RUN.list.length }) : ''), 't');
+    $('log').innerHTML = ''; diceSig = '';
+  }
+
+  function startBattle() {
+    demo = false;
+    let enc;
+    if (isRun()) {
+      RUN_SNAP = JSON.stringify(RUN);
+      const cfg = R.battleConfig(RUN);
+      enc = cfg.encounter;
+      S = G.newBattle(cfg);
+    } else {
+      enc = RUN.list[RUN.stage];
+      RUN.hpAtStart = RUN.hp; RUN.goldAtStart = RUN.gold;
+      S = G.newBattle({ encounter: enc, seed: RUN.seed + RUN.stage * 7919, opts: RUN.opts, heroHp: RUN.hp, gold: RUN.gold });
+    }
+    resetBoard();
+    log(DATA.encounters[enc].name + (isRun() ? t(' (stop {a} of {b})', { a: RUN.stage + 1, b: RUN.stops.length }) : ''), 't');
     closeModal();
     render();
     runFx(S.events.splice(0));
+    saveGame();
+  }
+
+  // ---------- auto-save (every map stop and every turn) ----------
+  const SAVE_KEY = 'gh-save';
+  function saveGame() {
+    if (!isRun()) return;
+    if (RUN.at === 'won' || RUN.at === 'lost') { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage unavailable */ } return; }
+    save(SAVE_KEY, { v: 2, ver: VERSION, RUN, S: RUN.at === 'battle' ? S : null, snap: RUN.at === 'battle' ? RUN_SNAP : null });
+  }
+  function loadSave() {
+    try { const v = JSON.parse(localStorage.getItem(SAVE_KEY)); return v && v.v === 2 && v.RUN ? v : null; } catch (e) { return null; }
+  }
+  function continueRun() {
+    const sv = loadSave();
+    if (!sv) { titleScreen(); return; }
+    RUN = sv.RUN; RUN_SNAP = sv.snap;
+    if (RUN.at === 'battle') {
+      if (!sv.S) { startBattle(); return; }
+      S = sv.S; S.events = [];
+      resetBoard(); closeModal();
+      log(DATA.encounters[S.encId].name + t(' (stop {a} of {b})', { a: RUN.stage + 1, b: RUN.stops.length }), 't');
+      log(t('Run resumed on turn {n}', { n: S.turn }));
+      render();
+      if (S.result) showResult();
+      else if (S.phase === 'enemy') runEnemy();
+      return;
+    }
+    S = null; resetBoard(); showRun();
   }
 
   // ---------- helpers for state ----------
@@ -136,8 +187,8 @@
     return S.freeMove;
   }
   function selItems() {
-    return sel.cards.map(id => S.hand.find(c => c.id === id)).filter(Boolean).map(c => ({ rank: c.rank, suit: c.suit }))
-      .concat(sel.dice.filter(i => S.dice[i] && !S.dice[i].used).map(i => ({ rank: G.faceRank(S.dice[i].face), suit: null, die: true })));
+    return sel.cards.map(id => S.hand.find(c => c.id === id)).filter(Boolean).map(G.cardItem)
+      .concat(sel.dice.filter(i => S.dice[i] && !S.dice[i].used).map(i => G.dieItem(S.dice[i])));
   }
   const plural = r => ({ 11: 'Jacks', 12: 'Queens', 13: 'Kings', 14: 'Aces', 6: 'Sixes' })[r] || (r + 's');
   function handLabel(h) {
@@ -179,6 +230,7 @@
     if (st.k === 'place') return (st.note ? tr(st.note) + '. ' : '') + t(st.armor ? 'Tap a glowing square to place an armored {p}.' : 'Tap a glowing square to place a {p}.', { p: nm(st.type) });
     if (st.k === 'moves') return st.label === 'Charge'
       ? t('Move up to {n} more different pieces, one move each, in any order. Tap a piece, then a square.', { n: st.left })
+      : st.relic ? t('Twin Crowns: move one of your pieces once more. Tap a piece, then a square.')
       : t('Move one of your pieces once more. Tap a piece, then a square.');
     if (st.k === 'target') return DATA.spells[st.spell].ask + (st.left > 1 ? t(' ({n} left)', { n: st.left }) : '') + '.';
     return '';
@@ -202,7 +254,7 @@
 
   function renderTop() {
     const hero = G.heroOf(S), L = G.leaderOf(S), enc = DATA.encounters[S.encId];
-    $('title').innerHTML = `${esc(enc.name)} <small>${esc(enc.kind)}${RUN && RUN.list.length > 1 ? ` · ${RUN.stage + 1}/${RUN.list.length}` : ''}</small>`;
+    $('title').innerHTML = `${esc(enc.name)} <small>${esc(enc.kind)}${isRun() ? ` · ${RUN.stage + 1}/${RUN.stops.length}` : ''}</small>`;
     $('gold').textContent = S.gold;
     const hhp = hero ? Math.max(0, hero.hp) : 0;
     $('heroHp').textContent = hhp + '/' + (hero ? hero.maxHp : 0);
@@ -321,9 +373,11 @@
     if (sig === diceSig) return;
     diceSig = sig;
     $('dice').innerHTML = S.dice.map((d, i) => {
-      const pips = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<i class="${PIPS[d.face].includes(k) ? '' : 'o'}"></i>`).join('');
-      const lab = d.face === 1 ? 'A' : d.face;
-      return `<button class="die ${sel.dice.includes(i) ? 'sel' : ''} ${d.used ? 'used' : ''}" data-i="${i}" aria-label="${esc(t('Fate die showing {f}', { f: d.face === 1 ? t('Ace') : d.face }))}${d.used ? esc(t(', used')) : ''}">${pips}<b>${lab}</b></button>`;
+      const pips = d.star ? '<span class="star">★</span>' : [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<i class="${PIPS[d.face].includes(k) ? '' : 'o'}"></i>`).join('');
+      const lab = d.star ? '★' : d.face === 1 ? 'A' : d.face;
+      const suit = d.suit ? `<span style="color:var(--${d.suit})">${SYM[d.suit]}</span>` : '';
+      const name = d.star ? t('a Star (any rank)') : d.face === 1 ? t('Ace') : d.face;
+      return `<button class="die ${sel.dice.includes(i) ? 'sel' : ''} ${d.used ? 'used' : ''} ${d.star ? 'is-star' : ''}" data-i="${i}" aria-label="${esc(t('Fate die showing {f}', { f: name }))}${d.suit ? ' ' + esc(DATA.suits[d.suit].name) : ''}${d.used ? esc(t(', used')) : ''}">${pips}<b>${lab}${suit}</b></button>`;
     }).join('');
   }
 
@@ -351,7 +405,7 @@
     if (!list.length) return `<span class="chip" style="cursor:default">${esc(t('No pair yet: play a High card for an extra move, or Mulligan'))}</span>`;
     return list.map((o, i) => `<button class="chip" data-chip="${i}">${esc(handLabel(o.h))} <small>· ${esc(o.h.gambit)}${o.dice.length ? esc(t(' · +{n} die', { n: o.dice.length })) : ''}</small></button>`).join('');
   }
-  let chipList = [];
+  let chipList = [], chipCache = [], chipSig = '';
 
   function renderPreview() {
     const st = pend(), pname = $('pname'), ptext = $('ptext'), chips = $('chips'), play = $('play'), skip = $('skip');
@@ -374,7 +428,9 @@
       if (S.gambitUsed) { pname.textContent = t('Gambit played'); ptext.textContent = S.freeMove ? t('You still have your free move. Then End turn.') : t('End your turn when ready.'); return; }
       pname.textContent = t('Pick a hand');
       ptext.textContent = t('Tap cards, and dice as wild ranks. You can make:');
-      chipList = G.findHands(S).filter(o => o.h.id !== 'high').slice(0, 4);
+      const sig = JSON.stringify([S.hand.map(c => c.id), S.dice, S.opts.flushN, S.opts.straightN]);
+      if (sig !== chipSig) { chipSig = sig; chipCache = G.findHands(S).filter(o => o.h.id !== 'high').slice(0, 4); }
+      chipList = chipCache;
       chips.innerHTML = renderChips();
       return;
     }
@@ -384,15 +440,20 @@
       ptext.innerHTML = `<span class="warn">${esc(tr(h.why))}</span>`;
       return;
     }
-    previewDesc = G.describeGambit(S, h);
+    const selCards = sel.cards.map(id => S.hand.find(c => c.id === id)).filter(Boolean);
+    previewDesc = G.describeGambit(S, h, selCards);
     document.querySelector(`#gt div[data-h="${h.id}"]`)?.classList.add('on');
     pname.className = 's' + h.strength;
     pname.innerHTML = `${esc(handLabel(h))} <small>· ${esc(h.gambit)}</small>`;
     const hero = DATA.heroes[S.heroType];
-    const gain = sel.cards.map(id => S.hand.find(c => c.id === id)).filter(c => c && c.suit === hero.suit).length;
+    const gain = selCards.filter(c => c.suit === hero.suit || c.enh === 'wild').length;
     const kept = S.dice.filter((d, i) => !d.used && !sel.dice.includes(i)).length;
-    let x = esc(tr(previewDesc.text.replace(/\.$/, ''))) + '.';
+    const pd = previewDesc;
+    let x = pd.tpl ? esc(t(pd.tpl, { a: piecePhrase(pd.vars.a), b: pd.vars.b ? piecePhrase(pd.vars.b) : '' })) + '.' : esc(tr(pd.text.replace(/\.$/, ''))) + '.';
+    if (pd.extra === 'crowns') x += ` <span class="plus">${esc(t('Twin Crowns: +1 extra move.'))}</span>`;
     if (gain && S.charge < hero.cost) x += ` <span class="plus">${esc(t('+{n} Soul Drain charge.', { n: Math.min(gain, hero.cost - S.charge) }))}</span>`;
+    const g2 = 2 * selCards.filter(c => c.enh === 'gilded').length + (G.hasRelic(S, 'treasury') ? selCards.filter(c => c.suit === 'D' || c.enh === 'wild').length : 0);
+    if (g2) x += ` <span class="plus">${esc(t('+{n} gold.', { n: g2 }))}</span>`;
     if (kept) x += ' ' + esc(t('Unused dice: +{n} gold.', { n: kept }));
     previewDesc.warns.forEach(w => { x += ` <span class="warn">${esc(tr(w))}.</span>`; });
     if (S.gambitUsed) x += ` <span class="warn">${esc(t('You already played a Gambit this turn.'))}</span>`;
@@ -414,10 +475,10 @@
       let el = cardEls.get(c.id);
       if (!el) {
         el = document.createElement('button');
-        el.className = 'card deal'; el.dataset.id = c.id;
-        el.setAttribute('aria-label', t('{r} of {s}', { r: G.rankLabel(c.rank), s: DATA.suits[c.suit].name }));
-        const glyph = G.def(DATA.rankPiece.find(([a, b]) => c.rank >= a && c.rank <= b)[2]).glyph;
-        el.innerHTML = `<div class="in" style="animation-delay:${k++ * 0.05}s"><div class="face" style="--c:var(--${c.suit})"><span class="r">${G.rankLabel(c.rank)}</span><span class="s">${SYM[c.suit]}</span><span class="pc2">${glyph + VS}</span><span class="b">${SYM[c.suit]}</span></div></div>`;
+        el.className = 'card deal' + (c.enh ? ' enh-' + c.enh : ''); el.dataset.id = c.id;
+        el.setAttribute('aria-label', t('{r} of {s}', { r: G.rankLabel(c.rank), s: DATA.suits[c.suit].name }) + (c.enh ? ', ' + DATA.enhancements[c.enh].name : ''));
+        if (c.enh) el.title = DATA.enhancements[c.enh].name + ': ' + DATA.enhancements[c.enh].text;
+        el.innerHTML = `<div class="in" style="animation-delay:${k++ * 0.05}s">${cardFace(c)}</div>`;
         box.append(el); cardEls.set(c.id, el);
         setTimeout(() => el.classList.remove('deal'), 900);
       }
@@ -447,6 +508,13 @@
     $('deckN').textContent = S.deck.length;
     $('discN').textContent = S.discard.length;
     $('armyN').textContent = G.armyCount(S);
+    const rel = (S.relics || []);
+    $('relicPanel').hidden = !isRun();
+    const sig = rel.join() + I18N.lang;
+    if ($('relics').dataset.sig !== sig) {
+      $('relics').dataset.sig = sig;
+      $('relics').innerHTML = rel.length ? rel.map(relicLine).join('') : `<p class="mut" style="margin:0">${esc(t('No relics yet. Win battles and visit the shop to find them.'))}</p>`;
+    }
   }
 
   // ---------- effects ----------
@@ -535,6 +603,7 @@
         case 'mulligan': log(t('Mulligan: redrew {n}', { n: e.n })); break;
         case 'shuffle': log(t('Discard pile shuffled into the deck')); break;
         case 'act': pulse(e.id); break;
+        case 'relic': if (e.id === 'bones') log(t('Lucky Bones re-rolls a 1')); else if (e.id === 'bloodstone') log(t('Bloodstone heals your Hero')); break;
         case 'win': sfx.win(); log(t('Victory!'), 't'); break;
         case 'lose': sfx.lose(); log(t('Defeat'), 't'); break;
       }
@@ -550,6 +619,7 @@
     if (!r.ok) { toast(tr(r.msg)); sfx.err(); return false; }
     render();
     runFx(S.events.splice(0));
+    if (S.phase === 'player') saveGame();
     return true;
   }
 
@@ -575,6 +645,7 @@
     busy = false;
     sel.dice = []; sel.cards = sel.cards.filter(id => S.hand.some(c => c.id === id));
     render();
+    saveGame();
   }
 
   function onSquare(x, y) {
@@ -634,22 +705,51 @@
   function openModal(html) { const m = $('modal'); m.innerHTML = html; m.hidden = false; m.querySelector('button')?.focus(); }
   function closeModal() { $('modal').hidden = true; $('modal').innerHTML = ''; }
 
+  // ---------- small shared pieces (cards, dice faces, relics) ----------
+  function cardFace(c, extra) {
+    const glyph = G.def(DATA.rankPiece.find(([a, b]) => c.rank >= a && c.rank <= b)[2]).glyph;
+    return `<div class="face${c.enh ? ' enh-' + c.enh : ''}${extra ? ' ' + extra : ''}" style="--c:var(--${c.suit})"><span class="r">${G.rankLabel(c.rank)}</span><span class="s">${SYM[c.suit]}</span><span class="pc2">${glyph + VS}</span><span class="b">${SYM[c.suit]}</span>${c.enh ? '<i class="en"></i>' : ''}</div>`;
+  }
+  function piecePhrase(v) {
+    if (!v) return '';
+    const n = nm(v.type), an = I18N.lang === 'en' && /^[AEIOU]/i.test(n);
+    return t(v.armor ? 'an armored {p}' : an ? 'an {p}' : 'a {p}', { p: n });
+  }
+  const faceLabel = f => (f.star ? '★' : f.v === 1 ? 'A' : String(f.v));
+  function miniFace(f, attrs, cls) {
+    return `<button class="mf${f.star ? ' star' : ''}${f.suit ? ' suited' : ''}${cls ? ' ' + cls : ''}" ${attrs || 'disabled'} aria-label="${esc(f.star ? t('Star face') : t('Face {v}', { v: faceLabel(f) }))}${f.suit ? ' ' + esc(DATA.suits[f.suit].name) : ''}">${faceLabel(f)}${f.suit ? `<i style="color:var(--${f.suit})">${SYM[f.suit]}</i>` : ''}</button>`;
+  }
+  const diceFaces = (dice, pick) => dice.map((faces, d) => `<div class="drow"><span class="mut">${esc(t('Die {n}', { n: d + 1 }))}</span>${faces.map((f, k) =>
+    miniFace(f, pick ? `data-act="face" data-d="${d}" data-f="${k}"` : null, pick && pickSel.die === d && pickSel.face === k ? 'on' : '')).join('')}</div>`).join('');
+  const relicLine = id => { const r = DATA.relics[id]; return `<div class="rl"><span class="ri">${r.glyph + VS}</span><span><b>${esc(r.name)}</b> ${esc(r.text)}</span></div>`; };
+  const armyText = army => {
+    const n = {};
+    army.forEach(p => { n[p] = (n[p] || 0) + 1; });
+    return Object.entries(n).map(([p, k]) => `<span class="ag">${G.def(p).glyph + VS}</span>${k > 1 ? '×' + k + ' ' : ''}${esc(nm(p))}`).join(', ');
+  };
+
+  // ---------- title, help, menu ----------
   let screen = null; // the open screen's builder, so a language switch can redraw it
   const langRow = () => `<div class="langsw" role="group" aria-label="${esc(t('Language'))}">${['en', 'ru'].map(l =>
     `<button class="${I18N.lang === l ? 'on' : ''}" data-act="lang" data-lang="${l}" aria-pressed="${I18N.lang === l}">${l.toUpperCase()}</button>`).join('')}</div>`;
 
   function titleScreen() {
     screen = titleScreen;
+    $('modal').dataset.from = 'title';
     const fan = ['10', 'J', 'Q', 'K', 'A'].map((r, i) => `<div class="face" style="--i:${i - 2}"><span class="r">${r}</span><span class="s">♠</span><span class="b">♠</span></div>`).join('');
     const o = OPTS, sl = c => c ? 'selected' : '';
+    const sv = loadSave();
+    const cont = sv ? `<button class="btn main" data-act="continue">${esc(t('Continue run · stop {a} of {b} · {hp} HP', { a: Math.min(sv.RUN.stage + 1, sv.RUN.stops.length), b: sv.RUN.stops.length, hp: sv.S && G.heroOf(sv.S) ? G.heroOf(sv.S).hp : sv.RUN.hp }))}</button>` : '';
     openModal(`<div class="box">
       ${langRow()}
       <div class="fanart">${fan}</div>
       <h1>Gambit Hand</h1>
       <p>${esc(t('Play poker hands to summon and command chess pieces. Bring the goblin Warlord to 0 HP before your Hero falls. Enemies always show their next move.'))}</p>
-      <div class="row"><button class="btn main" data-act="run">${esc(t('Start a run — 3 battles'))}</button></div>
-      <p class="mut">${esc(t('Or play one battle:'))}</p>
-      <div class="row">${Object.entries(DATA.encounters).map(([k, e]) => `<button class="btn" data-act="one" data-enc="${k}">${esc(e.name)}${I18N.EN.encounters[k].kind !== 'Battle' ? ' · ' + esc(e.kind) : ''}</button>`).join('')}</div>
+      <div class="row">${cont}<button class="btn ${sv ? '' : 'main'}" data-act="run">${esc(t('Start a new run — 7 stops'))}</button></div>
+      ${sv ? `<p class="mut">${esc(t('A new run replaces your saved one.'))}</p>` : ''}
+      <details><summary>${esc(t('Practice one battle'))}</summary>
+        <div class="row" style="margin-top:10px">${Object.entries(DATA.encounters).map(([k, e]) => `<button class="btn small" data-act="one" data-enc="${k}">${esc(e.name)}${I18N.EN.encounters[k].kind !== 'Battle' ? ' · ' + esc(e.kind) : ''}</button>`).join('')}</div>
+      </details>
       <details><summary>${esc(t('Playtest tuning'))}</summary>
         <div class="opts" style="margin-top:10px">
           <label for="o-seed">${esc(t('Seed (blank = random)'))}<input id="o-seed" inputmode="numeric" placeholder="${esc(t('random'))}"></label>
@@ -660,7 +760,7 @@
         </div>
         <p class="mut" style="margin-top:8px">${esc(t('These are the open questions from the design doc, so you can feel each option in play.'))}</p>
       </details>
-      <div class="row"><button class="btn" data-act="help">${esc(t('How to play'))}</button>${S && !S.result ? `<button class="btn" data-act="resume">${esc(t('Back to battle'))}</button>` : ''}</div>
+      <div class="row"><button class="btn" data-act="help">${esc(t('How to play'))}</button>${S && !S.result && !demo && !isRun() ? `<button class="btn" data-act="resume">${esc(t('Back to battle'))}</button>` : ''}</div>
       <p class="mut ver">${VERSION}</p>
     </div>`);
   }
@@ -673,6 +773,7 @@
     const sd = parseInt(v('o-seed'), 10);
     return sd > 0 ? sd : null;
   }
+  let helpBack = null;
   function helpScreen() {
     screen = helpScreen;
     const items = [
@@ -683,22 +784,27 @@
       "<b>Pieces move like chess</b>. Moving onto an enemy attacks it: units die in one hit, Armor absorbs one hit, leaders lose HP equal to the attacker's Power.",
       '<b>Read the arrows.</b> Every enemy shows its next move and its order. Red means an attack. Move your pieces out of the way, block the path, or strike first.',
       "<b>Mulligan</b> once per turn before your Gambit: redraw the cards you selected, or re-roll the dice. Cards you don't play stay in your hand.",
-      '<b>The Fog</b> drains 1 Hero HP a turn from turn 9, so press the attack.'
+      '<b>The Fog</b> drains 1 Hero HP a turn from turn 9, so press the attack.',
+      '<b>A run</b> is 7 stops on the road to the Goblin King: battles, an elite, a shop, and two forks where you pick a battle or an event. After each battle, pick 1 of 3 rewards: a relic, a recruit, an enhanced card or a die upgrade. The game saves at every stop and every turn.'
     ];
-    const live = S && !S.result;
+    const back = helpBack || (S && !S.result && $('modal').dataset.from === 'battle' ? 'resume' : 'title');
     openModal(`<div class="box">${langRow()}<h2>${esc(t('How to play'))}</h2>
       <ol class="help">${items.map(i => `<li>${t(i)}</li>`).join('')}</ol>
-      <div class="row"><button class="btn main" data-act="${live ? 'resume' : 'title'}">${esc(t(live ? 'Back to battle' : 'Got it'))}</button></div></div>`);
+      <div class="row"><button class="btn main" data-act="${back}">${esc(t(back === 'resume' ? 'Back to battle' : back === 'runview' ? 'Back' : 'Got it'))}</button></div></div>`);
   }
   function menuScreen() {
     screen = menuScreen;
-    const run = RUN && RUN.list.length > 1 ? t('Run, battle {a} of {b}', { a: RUN.stage + 1, b: RUN.list.length }) : t('Single battle');
+    $('modal').dataset.from = 'battle';
+    const run = isRun() ? t('Run, stop {a} of {b}', { a: RUN.stage + 1, b: RUN.stops.length }) : t('Single battle');
     openModal(`<div class="box">${langRow()}<h2>${esc(t('Menu'))}</h2>
       <p class="mut">${esc(t('Seed {s}', { s: RUN ? RUN.seed : '—' }))} · ${esc(run)} · ${VERSION}</p>
-      <div class="row"><button class="btn main" data-act="resume">${esc(t('Resume'))}</button><button class="btn" data-act="help">${esc(t('How to play'))}</button></div>
+      ${isRun() ? runBar() : ''}
+      <div class="row"><button class="btn main" data-act="resume">${esc(t('Resume'))}</button><button class="btn" data-act="help">${esc(t('How to play'))}</button>${isRun() ? `<button class="btn" data-act="deck">${esc(t('Deck'))}</button>` : ''}</div>
       <div class="row"><button class="btn" data-act="restart">${esc(t('Restart this battle'))}</button><button class="btn" data-act="sound">${esc(t(SOUND ? 'Sound: on' : 'Sound: off'))}</button></div>
-      <div class="row"><button class="btn" data-act="title">${esc(t('Quit to title'))}</button></div></div>`);
+      <div class="row"><button class="btn" data-act="title">${esc(t(isRun() ? 'Quit to title (run is saved)' : 'Quit to title'))}</button></div></div>`);
   }
+
+  // ---------- battle result ----------
   function recordBattle() {
     if (S.logged) return;
     S.logged = true;
@@ -713,39 +819,244 @@
     const max = Math.max(1, ...rows.map(h => h[1]));
     return rows.map(([id, n]) => `<div><span>${esc(DATA.hands[id].name)}</span><i style="width:${100 * n / max}%"></i><span>${n}</span></div>`).join('');
   }
-  function showResult(redraw) {
-    if (!S || !S.result || (!redraw && !$('modal').hidden)) return;
-    screen = () => showResult(true);
-    recordBattle();
+  function playLog() {
     const PL = load('gh-playlog', { battles: 0, wins: 0, turns: 0, hands: {} });
-    const hero = G.heroOf(S), win = S.result === 'win';
-    if (win) { RUN.hp = hero.hp; RUN.gold = S.gold; }
-    const more = win && RUN.stage < RUN.list.length - 1;
-    const bars = handBars(S.stats.hands) || `<p class="mut">${esc(t('No Gambits played.'))}</p>`;
-    const done = win && !more && RUN.list.length > 1;
-    const head = win ? t('Won on turn {t} · Hero {hp}/{max} HP · +{g} gold, +{s} speed bonus', { t: S.turn, hp: hero.hp, max: hero.maxHp, g: S.reward.base, s: S.reward.speed })
-      : t('Your Hero fell on turn {t}.', { t: S.turn });
     const avg = PL.wins ? t(' · average {a} turns per win', { a: (PL.turns / PL.wins).toFixed(1) }) : '';
-    openModal(`<div class="box ${win ? 'win' : 'lose'}">
-      <h2>${esc(t(done ? 'Run complete!' : win ? 'Victory' : 'Defeat'))}</h2>
-      <p class="big">${esc(head)}</p>
-      <p class="mut">${esc(t('Gold {g} · Seed {s}', { g: S.gold, s: RUN.seed }))}${RUN.list.length > 1 ? esc(t(' · Battle {a} of {b}', { a: RUN.stage + 1, b: RUN.list.length })) : ''}</p>
-      <h3>${esc(t('Hands played this battle'))}</h3><div class="bars">${bars}</div>
-      <details><summary>${esc(t('Playtest log — all {n} battles in this browser', { n: PL.battles }))}</summary>
+    return `<details><summary>${esc(t('Playtest log — all {n} battles in this browser', { n: PL.battles }))}</summary>
         <p class="mut" style="margin:8px 0">${esc(t('Won {w} of {b}', { w: PL.wins, b: PL.battles }) + avg + t('. The design doc asks which hands get played in M1: this is that log.'))}</p>
         <div class="bars">${handBars(PL.hands)}</div>
-        <div class="row" style="margin-top:8px"><button class="btn small" data-act="resetlog">${esc(t('Reset log'))}</button></div></details>
-      <div class="row">${more ? `<button class="btn main" data-act="next">${esc(t('Next: {e}', { e: DATA.encounters[RUN.list[RUN.stage + 1]].name }))}</button>` : ''}
-        <button class="btn ${more ? '' : 'main'}" data-act="restart">${esc(t('Replay this battle'))}</button>
+        <div class="row" style="margin-top:8px"><button class="btn small" data-act="resetlog">${esc(t('Reset log'))}</button></div></details>`;
+  }
+  function battleSummary() {
+    const hero = G.heroOf(S), win = S.result === 'win';
+    return win ? t('Won on turn {t} · Hero {hp}/{max} HP · +{g} gold, +{s} speed bonus', { t: S.turn, hp: hero.hp, max: hero.maxHp, g: S.reward.base, s: S.reward.speed })
+      : t('Your Hero fell on turn {t}.', { t: S.turn });
+  }
+  function showResult(redraw) {
+    if (!S || !S.result || (!redraw && !$('modal').hidden)) return;
+    recordBattle();
+    if (isRun()) {
+      if (RUN.at === 'battle') { R.endBattle(RUN, S); saveGame(); }
+      showRun();
+      return;
+    }
+    screen = () => showResult(true);
+    const win = S.result === 'win';
+    const bars = handBars(S.stats.hands) || `<p class="mut">${esc(t('No Gambits played.'))}</p>`;
+    openModal(`<div class="box ${win ? 'win' : 'lose'}">
+      <h2>${esc(t(win ? 'Victory' : 'Defeat'))}</h2>
+      <p class="big">${esc(battleSummary())}</p>
+      <p class="mut">${esc(t('Gold {g} · Seed {s}', { g: S.gold, s: RUN.seed }))}</p>
+      <h3>${esc(t('Hands played this battle'))}</h3><div class="bars">${bars}</div>
+      ${playLog()}
+      <div class="row"><button class="btn main" data-act="restart">${esc(t('Replay this battle'))}</button>
         <button class="btn" data-act="title">${esc(t('New game'))}</button></div></div>`);
+  }
+
+  // ---------- the run: map, rewards, shop, events ----------
+  let pickSel = { die: null, face: null, value: null, card: null };
+  function showRun() {
+    if (!isRun()) return;
+    $('modal').dataset.from = 'run';
+    if (RUN.pick) { pickScreen(); return; }
+    switch (RUN.at) {
+      case 'map': mapScreen(); break;
+      case 'reward': rewardScreen(); break;
+      case 'shop': shopScreen(); break;
+      case 'event': eventScreen(); break;
+      case 'won': case 'lost': runEndScreen(); break;
+      case 'battle': startBattle(); break;
+    }
+  }
+  function runBar() {
+    const hpPct = 100 * RUN.hp / RUN.maxHp;
+    return `<div class="runbar">
+      <div class="rb1"><span class="hpb you"><span>${esc(t('Hero'))}</span><span class="bar"><i style="width:${hpPct}%"></i></span><span>${RUN.hp}/${RUN.maxHp}</span></span>
+        <span class="gold"><span class="coin"></span>${RUN.gold}</span><span>${esc(t('Deck'))} <b>${RUN.deck.length}</b></span></div>
+      <div class="mut rb2">${esc(t('Starting Army:'))} ${armyText(RUN.army)}</div>
+      ${RUN.relics.length ? `<div class="rlist">${RUN.relics.map(relicLine).join('')}</div>` : ''}
+      <div class="dview">${diceFaces(RUN.dice, false)}</div>
+    </div>`;
+  }
+  const NODE = { battle: '♟', fork: '?', elite: '♜', shop: '◎', boss: '♚' };
+  function stopLine(st, i) {
+    const enc = st.enc ? DATA.encounters[st.enc] : null, ev = st.ev ? DATA.events[st.ev] : null;
+    const now = i === RUN.stage, done = i < RUN.stage;
+    const h = RUN.history.find(x => x.stage === i);
+    let title, body = '';
+    switch (st.kind) {
+      case 'battle': title = t('Battle'); body = esc(enc.name); break;
+      case 'elite': title = t('Elite battle'); body = esc(enc.name) + ` <small>${esc(t('always gives a relic'))}</small>`; break;
+      case 'shop': title = t('Shop'); body = esc(t('Relics, die upgrades, healing, card removal')); break;
+      case 'boss': title = t('Boss'); body = esc(enc.name); break;
+      case 'fork': title = t('Battle or Event'); body = done ? esc(st.pick === 'event' ? ev.name : enc.name) : `${esc(enc.name)} <small>${esc(t('or'))}</small> ${esc(ev.name)}`; break;
+    }
+    let act = '';
+    if (now && RUN.at === 'map') {
+      if (st.kind === 'fork') act = `<div class="row"><button class="btn main" data-act="go" data-pick="battle">${esc(t('Fight: {e}', { e: enc.name }))}</button><button class="btn main" data-act="go" data-pick="event">${esc(t('Event: {e}', { e: ev.name }))}</button></div>
+        <p class="mut">${esc(t('A battle pays gold and a reward. An event is a short choice, with no fight.'))}</p>`;
+      else act = `<div class="row"><button class="btn main" data-act="go">${esc(st.kind === 'shop' ? t('Enter the shop') : st.kind === 'boss' ? t('Face {e}', { e: enc.name }) : t('Fight: {e}', { e: enc.name }))}</button></div>`;
+    }
+    const mark = done ? `<small class="ok">${h ? esc(t('won on turn {n}', { n: h.turn })) : '✓'}</small>` : '';
+    return `<li class="${done ? 'done' : now ? 'now' : ''} k-${st.kind}"><span class="ic">${NODE[st.kind]}${VS}</span><div class="nd"><div><b>${i + 1}. ${esc(title)}</b> · ${body} ${mark}</div>${act}</div></li>`;
+  }
+  function mapScreen() {
+    screen = mapScreen;
+    openModal(`<div class="box run">
+      <div class="rhead"><h2>${esc(t('The road to the Goblin King'))}</h2>${langRow()}</div>
+      ${runBar()}
+      <ol class="map">${RUN.stops.map(stopLine).join('')}</ol>
+      <div class="row"><button class="btn" data-act="deck">${esc(t('View deck'))}</button><button class="btn" data-act="runhelp">${esc(t('How to play'))}</button><button class="btn" data-act="title">${esc(t('Quit to title (run is saved)'))}</button></div>
+      <p class="mut">${esc(t('Seed {s}', { s: RUN.seed }))} · ${VERSION}</p>
+    </div>`);
+    setTimeout(() => { const n = $('modal').querySelector('.map .now'); if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); }, 30);
+  }
+  function optionHtml(o, attrs, price) {
+    let icon = '', title = '', text = '';
+    if (o.type === 'relic' || o.kind === 'relic') { const r = DATA.relics[o.id]; icon = `<span class="ri big">${r.glyph + VS}</span>`; title = t('Relic: {r}', { r: r.name }); text = r.text; }
+    else if (o.type === 'card') { icon = `<span class="mcard">${cardFace(o.card)}</span>`; const e = DATA.enhancements[o.card.enh]; title = t('{e} card: {c}', { e: e.name, c: G.rankLabel(o.card.rank) + SYM[o.card.suit] }); text = e.text + ' ' + t('Added to your deck.'); }
+    else if (o.type === 'recruit') { icon = `<span class="ri big pcg">${G.def(o.piece).glyph + VS}</span>`; title = t('Recruit: {p}', { p: nm(o.piece) }); text = t('Joins your starting Army for every battle.') + ' ' + G.def(o.piece).text; }
+    else if (o.type === 'die' || o.kind === 'die') { const u = DATA.dieUps[o.up]; icon = `<span class="ri big">${o.up === 'star' ? '★' : o.up === 'suited' ? `<span style="color:var(--${o.suit})">${SYM[o.suit]}</span>` : '⚅'}</span>`; title = t('Die upgrade: {u}', { u: u.name }) + (o.suit ? ' ' + SYM[o.suit] : ''); text = u.text + ' ' + t('You pick the face.'); }
+    else if (o.kind === 'remove') { icon = '<span class="ri big">✕</span>'; title = t('Remove a card'); text = t('Take one card out of your deck for good.'); }
+    else if (o.kind === 'heal') { icon = '<span class="ri big hl">♥</span>'; title = t('Heal {n} HP', { n: o.amount }); text = t('Patch up your Hero.'); }
+    return `<button class="opt" ${attrs}>${icon}<span class="ot"><b>${esc(title)}</b><span>${esc(text)}</span></span>${price != null ? `<span class="price"><span class="coin"></span>${price}</span>` : ''}</button>`;
+  }
+  function rewardScreen() {
+    screen = rewardScreen;
+    const last = RUN.history[RUN.history.length - 1];
+    const enc = last ? DATA.encounters[last.enc] : null;
+    const head = S && S.result === 'win' && S.encId === (last && last.enc) ? battleSummary() : last ? t('Won on turn {t} · Hero {hp}/{max} HP', { t: last.turn, hp: RUN.hp, max: RUN.maxHp }) : '';
+    const bars = S && S.result && S.stats ? handBars(S.stats.hands) : '';
+    openModal(`<div class="box win">
+      <h2>${esc(t('Victory'))}${enc ? ` <small class="mut">· ${esc(enc.name)}</small>` : ''}</h2>
+      <p class="big">${esc(head)}</p>
+      <h3>${esc(t(RUN.reward.elite ? 'The elite drops a relic: pick 1 of 3' : 'Pick 1 of 3 rewards'))}</h3>
+      <div class="opts2">${RUN.reward.options.map((o, i) => optionHtml(o, `data-act="reward" data-i="${i}"`)).join('')}</div>
+      ${runBar()}
+      ${bars ? `<details><summary>${esc(t('Hands played this battle'))}</summary><div class="bars" style="margin-top:8px">${bars}</div></details>` : ''}
+      ${playLog()}
+    </div>`);
+  }
+  function shopScreen() {
+    screen = shopScreen;
+    const items = RUN.shop.stock.map((it, i) => {
+      const why = R.canBuy(RUN, it);
+      const label = it.sold ? t('Sold') : why && why !== 'Not enough gold' ? t(why) : '';
+      return optionHtml(it, `data-act="buy" data-i="${i}" ${why ? 'disabled' : ''}${label ? ` title="${esc(label)}"` : ''}`, it.sold ? null : it.price).replace('</button>', label ? `<span class="why">${esc(label)}</span></button>` : '</button>');
+    }).join('');
+    openModal(`<div class="box run">
+      <div class="rhead"><h2>${esc(t('Shop'))}</h2>${langRow()}</div>
+      <p>${esc(t('A goblin peddler spreads out his wares. Prices are in gold.'))}</p>
+      <div class="rb1 shopline"><span class="gold"><span class="coin"></span>${RUN.gold}</span><span>${esc(t('Hero'))} <b>${RUN.hp}/${RUN.maxHp}</b></span><span>${esc(t('Deck'))} <b>${RUN.deck.length}</b></span></div>
+      <div class="opts2">${items}</div>
+      <div class="row"><button class="btn" data-act="deck">${esc(t('View deck'))}</button><button class="btn main" data-act="leave">${esc(t('Leave the shop'))}</button></div>
+      ${runBar()}
+    </div>`);
+  }
+  function eventScreen() {
+    screen = eventScreen;
+    const E = DATA.events[RUN.event.id], out = RUN.event.outcome;
+    let body;
+    if (!out) {
+      body = `<div class="opts2">${E.choices.map(c => {
+        const why = R.choiceWhy(RUN, c);
+        return `<button class="opt ev" data-act="choose" data-c="${c.id}" ${why ? 'disabled' : ''}><span class="ot"><b>${esc(E.ct[c.id])}</b>${why ? `<span class="why">${esc(t(why))}</span>` : ''}</span></button>`;
+      }).join('')}</div>`;
+    } else {
+      const g = out.gained, bits = [];
+      if (RUN.event.roll) { const r = RUN.event.roll; bits.push(t('You rolled {v}.', { v: r.star ? t('a Star') : r.v === 1 ? t('an Ace (1)') : r.v }) + (r.bones ? ' ' + t('Lucky Bones re-rolled a 1.') : '')); }
+      if (g.relic) bits.push(t('New relic: {r} — {x}', { r: DATA.relics[g.relic].name, x: DATA.relics[g.relic].text }));
+      if (g.card) bits.push(t('New card: {c} ({e})', { c: G.rankLabel(g.card.rank) + SYM[g.card.suit], e: DATA.enhancements[g.card.enh].name }));
+      if (g.gold) bits.push(t('No relics left to win: +{n} gold instead.', { n: g.gold }));
+      body = `<p class="big">${esc(E.out[out.key])}</p>${bits.map(b => `<p>${esc(b)}</p>`).join('')}
+        <div class="row"><button class="btn main" data-act="leave">${esc(t('Continue'))}</button></div>`;
+    }
+    openModal(`<div class="box run">
+      <div class="rhead"><h2>${esc(E.name)}</h2>${langRow()}</div>
+      <p class="evtext">${esc(E.text)}</p>
+      ${body}
+      ${runBar()}
+    </div>`);
+  }
+  function pickScreen() {
+    screen = pickScreen;
+    const p = RUN.pick;
+    const canCancel = p.src !== 'event' || true;
+    if (p.kind === 'die') {
+      const u = DATA.dieUps[p.up];
+      const why = pickSel.die != null ? R.dieUpValid(RUN, p.up, p.suit, pickSel) : 'Pick a die face';
+      const vals = p.up === 'loaded' && pickSel.face != null ? `<p class="mut">${esc(t('New value for that face:'))}</p><div class="row vals">${[1, 2, 3, 4, 5, 6].map(v =>
+        `<button class="mf big ${pickSel.value === v ? 'on' : ''}" data-act="val" data-v="${v}">${v === 1 ? 'A' : v}</button>`).join('')}</div>` : '';
+      const hint = p.up === 'loaded' ? t('Tap the face to change, then its new value. 1 counts as an Ace.') : p.up === 'suited' ? t('Tap the face that will carry {s}.', { s: SYM[p.suit] + ' ' + DATA.suits[p.suit].name }) : t('Tap the face that becomes a Star.');
+      openModal(`<div class="box run">
+        <h2>${esc(u.name)}${p.suit ? ` <span style="color:var(--${p.suit})">${SYM[p.suit]}</span>` : ''}</h2>
+        <p>${esc(u.text)} ${esc(hint)}</p>
+        <div class="dview pick">${diceFaces(RUN.dice, true)}</div>
+        ${vals}
+        <div class="row"><button class="btn main" data-act="pickok" ${why ? 'disabled' : ''}>${esc(t('Apply'))}</button>${canCancel ? `<button class="btn" data-act="pickcancel">${esc(t('Back'))}</button>` : ''}</div>
+        ${why && pickSel.die != null ? `<p class="mut">${esc(t(why))}</p>` : ''}
+      </div>`);
+      return;
+    }
+    // remove a card
+    const sel2 = RUN.deck.find(c => c.id === pickSel.card);
+    openModal(`<div class="box run wide">
+      <h2>${esc(t('Remove a card'))}</h2>
+      <p>${esc(t('Tap the card to take out of your deck for good. A thinner deck draws your best cards more often.'))}</p>
+      ${deckGrid('rm')}
+      <div class="row sticky"><button class="btn main" data-act="pickok" ${sel2 ? '' : 'disabled'}>${esc(sel2 ? t('Remove {c}', { c: G.rankLabel(sel2.rank) + SYM[sel2.suit] }) : t('Pick a card'))}</button><button class="btn" data-act="pickcancel">${esc(t('Back'))}</button></div>
+    </div>`);
+  }
+  function deckGrid(mode) {
+    const deck = (RUN.deck || []).slice().sort((a, b) => 'SHDC'.indexOf(a.suit) - 'SHDC'.indexOf(b.suit) || a.rank - b.rank);
+    const by = {};
+    deck.forEach(c => { (by[c.suit] = by[c.suit] || []).push(c); });
+    return `<div class="deckg">${'SHDC'.split('').map(su => by[su] ? `<div class="dsuit"><span class="dh" style="color:var(--${su})">${SYM[su]} ${by[su].length}</span><div class="dcards">${by[su].map(c =>
+      `<button class="mcard${pickSel.card === c.id ? ' on' : ''}" ${mode === 'rm' ? `data-act="rmc" data-id="${c.id}"` : 'disabled'} aria-label="${esc(t('{r} of {s}', { r: G.rankLabel(c.rank), s: DATA.suits[c.suit].name }))}${c.enh ? ', ' + esc(DATA.enhancements[c.enh].name) : ''}">${cardFace(c)}</button>`).join('')}</div></div>` : '').join('')}</div>`;
+  }
+  let deckBack = null;
+  function deckScreen() {
+    screen = deckScreen;
+    const enh = Object.entries(DATA.enhancements).map(([k, e]) => `<div class="rl"><span class="mcard tiny">${cardFace({ rank: 9, suit: 'H', enh: k })}</span><span><b>${esc(e.name)}</b> ${esc(e.text)}</span></div>`).join('');
+    openModal(`<div class="box run wide">
+      <h2>${esc(t('Your deck'))} <small class="mut">· ${RUN.deck.length}</small></h2>
+      ${deckGrid('view')}
+      <details><summary>${esc(t('Card enhancements'))}</summary><div class="rlist" style="margin-top:8px">${enh}</div></details>
+      <div class="row sticky"><button class="btn main" data-act="${deckBack || 'runview'}">${esc(t('Back'))}</button></div>
+    </div>`);
+  }
+  function runEndScreen() {
+    screen = runEndScreen;
+    const won = RUN.at === 'won', st = RUN.stats;
+    const cleared = RUN.history.filter(h => h.result === 'win').length;
+    const last = RUN.history[RUN.history.length - 1];
+    const head = won ? t('The Goblin King falls. You finished the run with {hp} HP.', { hp: RUN.hp })
+      : t('Your Hero fell at stop {a} of {b}: {e}, turn {t}.', { a: RUN.stage + 1, b: RUN.stops.length, e: last ? DATA.encounters[last.enc].name : '', t: last ? last.turn : 0 });
+    openModal(`<div class="box ${won ? 'win' : 'lose'} run">
+      <h2>${esc(t(won ? 'Run complete!' : 'Run over'))}</h2>
+      <p class="big">${esc(head)}</p>
+      <p class="mut">${esc(t('Battles won {w} · average {a} turns · gold earned {g} · seed {s}', { w: cleared, a: st.wins ? (st.turns / st.wins).toFixed(1) : '—', g: st.goldEarned, s: RUN.seed }))}</p>
+      ${RUN.relics.length ? `<h3>${esc(t('Relics'))}</h3><div class="rlist">${RUN.relics.map(relicLine).join('')}</div>` : ''}
+      <h3>${esc(t('Hands played this run'))}</h3><div class="bars">${handBars(st.hands) || `<p class="mut">${esc(t('No Gambits played.'))}</p>`}</div>
+      ${playLog()}
+      <div class="row"><button class="btn main" data-act="run">${esc(t('Start a new run'))}</button>${won ? '' : `<button class="btn" data-act="retry">${esc(t('Retry the last battle (playtest)'))}</button>`}<button class="btn" data-act="title">${esc(t('Title screen'))}</button></div>
+    </div>`);
   }
 
   function setLang(l) {
     I18N.set(l);
     applyStatic(); buildReference();
-    diceSig = '';
+    diceSig = ''; chipSig = '';
+    if ($('relics')) $('relics').dataset.sig = '';
     if (S) render();
     if (screen && !$('modal').hidden) screen();
+  }
+
+  function runAct(r, then) {
+    if (!r.ok) { toast(tr(t(r.msg))); sfx.err(); return; }
+    pickSel = { die: null, face: null, value: null, card: null };
+    saveGame();
+    if (then) then(); else showRun();
   }
 
   function onModal(e) {
@@ -753,15 +1064,35 @@
     if (!b) return;
     audio();
     const a = b.dataset.act;
-    if (a === 'run' || a === 'one') { const seed = readOpts(); startRun(a, b.dataset.enc, seed); }
-    else if (a === 'help') { readOpts(); helpScreen(); }
-    else if (a === 'title') titleScreen();
+    if (a === 'run') { const seed = readOpts(); startRun('run', null, seed); }
+    else if (a === 'one') { const seed = readOpts(); startRun('one', b.dataset.enc, seed); }
+    else if (a === 'continue') { readOpts(); continueRun(); }
+    else if (a === 'help') { readOpts(); helpBack = null; helpScreen(); }
+    else if (a === 'runhelp') { helpBack = 'runview'; helpScreen(); }
+    else if (a === 'title') { helpBack = null; deckBack = null; titleScreen(); }
     else if (a === 'resume') { readOpts(); closeModal(); }
-    else if (a === 'next') { RUN.stage++; startBattle(); }
-    else if (a === 'restart') { RUN.hp = RUN.hpAtStart; RUN.gold = RUN.goldAtStart; startBattle(); }
+    else if (a === 'restart') {
+      if (isRun()) { if (RUN_SNAP) RUN = JSON.parse(RUN_SNAP); RUN.at = 'battle'; }
+      else { RUN.hp = RUN.hpAtStart; RUN.gold = RUN.goldAtStart; }
+      startBattle();
+    }
+    else if (a === 'retry') { if (RUN_SNAP) { RUN = JSON.parse(RUN_SNAP); RUN.at = 'battle'; startBattle(); } }
     else if (a === 'resetlog') { save('gh-playlog', { battles: 0, wins: 0, turns: 0, hands: {} }); b.textContent = t('Log cleared'); b.disabled = true; }
     else if (a === 'sound') { SOUND = !SOUND; save('gh-sound', SOUND); menuScreen(); }
     else if (a === 'lang') { readOpts(); setLang(b.dataset.lang); }
+    // the run
+    else if (a === 'runview') { helpBack = null; if (deckBack === 'menu') { deckBack = null; menuScreen(); } else showRun(); }
+    else if (a === 'go') runAct(R.enter(RUN, b.dataset.pick || null));
+    else if (a === 'reward') { sfx.gold(); runAct(R.pickReward(RUN, +b.dataset.i)); }
+    else if (a === 'buy') { const r = R.buy(RUN, +b.dataset.i); if (r.ok && !r.needs) sfx.gold(); runAct(r); }
+    else if (a === 'leave') runAct(R.leave(RUN));
+    else if (a === 'choose') runAct(R.choose(RUN, b.dataset.c));
+    else if (a === 'deck') { deckBack = $('modal').dataset.from === 'battle' ? 'menu' : null; deckScreen(); }
+    else if (a === 'face') { pickSel.die = +b.dataset.d; pickSel.face = +b.dataset.f; sfx.pick(); pickScreen(); }
+    else if (a === 'val') { pickSel.value = +b.dataset.v; sfx.pick(); pickScreen(); }
+    else if (a === 'rmc') { pickSel.card = +b.dataset.id; sfx.pick(); pickScreen(); }
+    else if (a === 'pickok') { const p = RUN.pick; const r = R.completePick(RUN, p.kind === 'die' ? { die: pickSel.die, face: pickSel.face, value: pickSel.value } : { card: pickSel.card }); if (r.ok) sfx.place(); runAct(r); }
+    else if (a === 'pickcancel') runAct(R.cancelPick(RUN));
   }
 
   // ---------- side sheets (phones and tablets) ----------
@@ -869,6 +1200,7 @@
     }
     RUN = { mode: 'one', list: ['raid'], stage: 0, seed: 424242, opts: Object.assign({}, OPTS), hp: null, gold: 0 };
     startBattle();
+    demo = true;
     titleScreen();
   }
   window.claude?.hot?.snapshot?.(() => ({ S, RUN }));

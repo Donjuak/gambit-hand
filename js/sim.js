@@ -123,6 +123,138 @@
       while (G.enemyStep(s));
       return eq(h.hp <= hp - 1, true);
     });
+
+    // ---------- M2: dice upgrades, card enhancements, relics ----------
+    const St = () => ({ rank: null, suit: null, die: true, star: true });
+    const W = (r, s) => ({ rank: r, suit: s, wild: true });
+    t('star die completes a pair', () => { const h = ev([C(9, 'S'), St()]); return eq([h.id, h.groups[0].r], ['pair', 9]); });
+    t('star die picks the best straight', () => { const h = ev([C(5, 'S'), C(6, 'H'), C(7, 'D'), C(8, 'C'), St()]); return eq([h.id, h.top], ['straight', 9]); });
+    t('two star dice make trips', () => eq(ev([C(12, 'S'), St(), St()]).id, 'trips'));
+    t('suited die completes a flush', () => eq(ev([C(2, 'H'), C(5, 'H'), C(9, 'H'), C(11, 'H'), { rank: 6, suit: 'H', die: true }]).id, 'flush'));
+    t('wild card counts as any suit', () => { const h = ev([C(2, 'H'), C(5, 'H'), C(9, 'H'), C(11, 'H'), W(13, 'S')]); return eq([h.id, h.suit], ['flush', 'H']); });
+    t('two suits never flush, even with a wild', () => eq(ev([C(2, 'H'), C(5, 'S'), C(9, 'H'), C(11, 'H'), W(13, 'S')]).ok, false));
+    t('Arcane Ink: 4-card flush', () => eq(G.evaluate([C(2, 'C'), C(6, 'C'), C(9, 'C'), C(12, 'C')], { flushN: 4 }).id, 'flush'));
+    t('Short Road: 4-card straight', () => eq(G.evaluate([C(3, 'C'), C(4, 'D'), C(5, 'H'), C(6, 'S')], { straightN: 4 }).id, 'straight'));
+    const relicBattle = (relics, extra) => G.newBattle(Object.assign({ encounter: 'raid', seed: 11, relics }, extra || {}));
+    t('relic opts merge into rules', () => { const s = relicBattle(['coin', 'discipline', 'ink', 'road']); return eq([s.opts.mulligans, s.opts.promoteRow, s.opts.flushN, s.opts.straightN, s.mulligans], [2, 5, 4, 4, 2]); });
+    t('Twin Crowns: two pair adds a move', () => {
+      const s = relicBattle(['crowns']);
+      s.hand = [{ id: 901, rank: 5, suit: 'S' }, { id: 902, rank: 5, suit: 'H' }, { id: 903, rank: 9, suit: 'S' }, { id: 904, rank: 9, suit: 'H' }];
+      G.act(s, { type: 'gambit', cards: [901, 902, 903, 904], dice: [] });
+      return eq(s.pending.map(p => p.k), ['place', 'place', 'moves']);
+    });
+    t('Cavalry Banner: summoned Riders are armored', () => {
+      const s = relicBattle(['banner']);
+      s.hand = [{ id: 901, rank: 6, suit: 'S' }, { id: 902, rank: 6, suit: 'H' }];
+      G.act(s, { type: 'gambit', cards: [901, 902], dice: [] });
+      const q = G.placeSquares(s, 'back')[0]; G.act(s, { type: 'place', x: q.x, y: q.y });
+      return eq(G.pieceAt(s, q.x, q.y).armor, true);
+    });
+    t('Steel card armors its summon', () => {
+      const s = relicBattle([]);
+      s.hand = [{ id: 901, rank: 9, suit: 'S', enh: 'steel' }, { id: 902, rank: 9, suit: 'H' }];
+      G.act(s, { type: 'gambit', cards: [901, 902], dice: [] });
+      const q = G.placeSquares(s, 'back')[0]; G.act(s, { type: 'place', x: q.x, y: q.y });
+      return eq([G.pieceAt(s, q.x, q.y).type, G.pieceAt(s, q.x, q.y).armor], ['mage', true]);
+    });
+    t('Gilded and Treasury pay gold', () => {
+      const s = relicBattle(['treasury']); const g = s.gold;
+      s.hand = [{ id: 901, rank: 9, suit: 'D', enh: 'gilded' }, { id: 902, rank: 9, suit: 'D' }];
+      G.act(s, { type: 'gambit', cards: [901, 902], dice: [] });
+      return eq(s.gold - g, 4);
+    });
+    t('Wild card charges the Warlock', () => {
+      const s = relicBattle([]);
+      s.hand = [{ id: 901, rank: 9, suit: 'D', enh: 'wild' }, { id: 902, rank: 9, suit: 'H' }];
+      G.act(s, { type: 'gambit', cards: [901, 902], dice: [] });
+      return eq(s.charge, 1);
+    });
+    t('War Drums: +1 Power during a Charge', () => {
+      const s = relicBattle(['drums']); s.pieces = []; s.intents = {};
+      put(s, 'hero', 'P', 'A1', { hp: 20, maxHp: 20 }); const L = put(s, 'warlord', 'E', 'C6', { hp: 5, maxHp: 5 });
+      const g = put(s, 'golem', 'P', 'C4');
+      s.pending = [{ k: 'moves', left: 5, used: [], label: 'Charge' }];
+      G.act(s, { type: 'move', id: g.id, x: 2, y: 5 });
+      return eq(L.hp, 2);
+    });
+    t('Bloodstone: Hero heals on a kill', () => {
+      const s = relicBattle(['bloodstone']); s.pieces = []; s.intents = {};
+      const h = put(s, 'hero', 'P', 'C2', { hp: 10, maxHp: 20 }); put(s, 'warlord', 'E', 'C6', { hp: 5, maxHp: 5 }); put(s, 'goblin', 'E', 'C3');
+      G.act(s, { type: 'move', id: h.id, x: 2, y: 2 });
+      return eq(h.hp, 11);
+    });
+    t('Lucky Bones re-rolls a 1 once', () => {
+      const faces = [[1, 1, 1, 1, 1, 1].map(v => ({ v })), [1, 1, 1, 1, 1, 1].map(v => ({ v }))];
+      const s = relicBattle(['bones'], { dice: faces });
+      return eq(s.events.filter(e => e.t === 'relic' && e.id === 'bones').length, 2);
+    });
+    t('Iron Discipline: promote on row 5', () => {
+      const s = relicBattle(['discipline']); s.pieces = []; s.intents = {};
+      put(s, 'hero', 'P', 'A1', { hp: 20, maxHp: 20 }); put(s, 'warlord', 'E', 'E6', { hp: 5, maxHp: 5 });
+      const f = put(s, 'footman', 'P', 'B4');
+      G.act(s, { type: 'move', id: f.id, x: 1, y: 4 });
+      return eq(f.type, 'champion');
+    });
+    t('Star and suited faces roll as set', () => {
+      const s = relicBattle([], { dice: [[{ v: 3, star: true }], [{ v: 6, suit: 'H' }]] });
+      return eq([s.dice[0].star, s.dice[1].face, s.dice[1].suit], [true, 6, 'H']);
+    });
+
+    // ---------- M2: the run ----------
+    const R = root.GH_RUN;
+    t('run map: 7 stops, forks have events, no repeats', () => {
+      const r = R.newRun({ seed: 42 });
+      const encs = r.stops.filter(x => x.enc).map(x => x.enc);
+      return eq([r.stops.length, r.stops.map(x => x.kind).join(), r.stops.filter(x => x.kind === 'fork').every(x => x.ev), new Set(encs).size === encs.length, r.deck.length],
+        [7, 'battle,fork,elite,shop,fork,battle,boss', true, true, 54]);
+    });
+    t('run is deterministic by seed', () => eq(JSON.stringify(R.newRun({ seed: 9 })), JSON.stringify(R.newRun({ seed: 9 }))));
+    const winNow = (r) => { R.enter(r, 'battle'); const s = G.newBattle(R.battleConfig(r)); s.result = 'win'; s.gold += 5; R.endBattle(r, s); return s; };
+    t('battle win gives 3 reward options', () => { const r = R.newRun({ seed: 3 }); winNow(r); return eq([r.at, r.reward.options.length, r.gold], ['reward', 3, 5]); });
+    t('elite rewards are all relics', () => {
+      const r = R.newRun({ seed: 3 }); r.stage = 2; winNow(r);
+      return eq(r.reward.options.map(o => o.type), ['relic', 'relic', 'relic']);
+    });
+    t('recruit joins the starting Army', () => {
+      const r = R.newRun({ seed: 3 }); winNow(r);
+      r.reward.options[0] = { type: 'recruit', piece: 'golem' };
+      R.pickReward(r, 0);
+      const s = G.newBattle(R.battleConfig(r));
+      return eq([r.army, r.stage, r.at, s.pieces.filter(p => p.side === 'P').length], [['footman', 'footman', 'golem'], 1, 'map', 4]);
+    });
+    t('die upgrade: pick a face, then it rolls', () => {
+      const r = R.newRun({ seed: 3 }); winNow(r);
+      r.reward.options[0] = { type: 'die', up: 'loaded' };
+      const a = R.pickReward(r, 0);
+      const bad = R.completePick(r, { die: 0, face: 5, value: 6 }).ok;
+      R.completePick(r, { die: 0, face: 0, value: 6 });
+      return eq([a.needs, bad, r.dice[0][0].v, r.pick, r.at], ['die', false, 6, null, 'map']);
+    });
+    t('shop: heal, relic, remove a card', () => {
+      const r = R.newRun({ seed: 5 }); r.stage = 3; r.gold = 30; r.hp = 10;
+      R.enter(r, null);
+      const st = r.shop.stock, hi = st.findIndex(x => x.kind === 'heal'), ri = st.findIndex(x => x.kind === 'relic'), mi = st.findIndex(x => x.kind === 'remove');
+      R.buy(r, hi); R.buy(r, ri); R.buy(r, mi);
+      const id = r.deck[0].id; R.completePick(r, { card: id });
+      const spent = 30 - r.gold;
+      R.leave(r);
+      return eq([r.hp, r.relics.length, r.deck.length, spent, r.stage, r.at], [15, 1, 53, 4 + st[ri].price + 5, 4, 'map']);
+    });
+    t('event: choose, outcome, leave', () => {
+      const r = R.newRun({ seed: 5 }); r.stage = 1; r.stops[1].ev = 'shrine'; r.hp = 10;
+      R.enter(r, 'event'); R.choose(r, 'pray');
+      const o = r.event.outcome.key; R.leave(r);
+      return eq([r.hp, o, r.stage], [16, 'pray', 2]);
+    });
+    t('event costs are checked', () => { const r = R.newRun({ seed: 5 }); r.stage = 1; r.stops[1].ev = 'deserter'; R.enter(r, 'event'); return eq(R.choose(r, 'hire').ok, false); });
+    t('loss ends the run', () => { const r = R.newRun({ seed: 3 }); R.enter(r, 'battle'); const s = G.newBattle(R.battleConfig(r)); s.result = 'lose'; R.endBattle(r, s); return eq(r.at, 'lost'); });
+    t('saved run resumes the same', () => {
+      const r = R.newRun({ seed: 8 }); R.enter(r, 'battle');
+      const s = G.newBattle(R.battleConfig(r)); botBattle(s, 4);
+      const r2 = JSON.parse(JSON.stringify(r)), s2 = JSON.parse(JSON.stringify(s));
+      botBattle(s, 8); botBattle(s2, 8); s.events = []; s2.events = [];
+      return eq(JSON.stringify(s) === JSON.stringify(s2) && JSON.stringify(r) === JSON.stringify(r2), true);
+    });
     return res;
   }
 
@@ -279,5 +411,89 @@
     return { n, wins, reached, hpEnd };
   }
 
-  root.GH_SIM = { runTests, simulate, simulateRun, botBattle, botTurn };
+  // ---------------- full M2 run with a simple bot ----------------
+  const R = () => root.GH_RUN;
+  function botRewardScore(r, o) {
+    if (o.type === 'relic') return 50 + ({ road: 12, ink: 10, coin: 9, crowns: 8, drums: 6, bloodstone: 7, banner: 5 }[o.id] || 3);
+    if (o.type === 'recruit') return { champion: 48, golem: 45, mage: 40, rider: 35, footman: 20 }[o.piece];
+    if (o.type === 'card') return { wild: 30, steel: 28, gilded: 22 }[o.card.enh];
+    return { star: 42, suited: 25, loaded: 24 }[o.up];
+  }
+  function botDiePick(r, p) {
+    for (let d = 0; d < r.dice.length; d++) for (let f = 0; f < 6; f++) {
+      const face = r.dice[d][f];
+      const a = p.up === 'loaded' ? { die: d, face: f, value: 6 } : { die: d, face: f };
+      if (p.up === 'loaded' && (face.v > 3 || face.v === 1 || face.star)) continue;
+      if (p.up === 'star' && face.v === 1) continue;
+      if (!R().dieUpValid(r, p.up, p.suit, a)) return a;
+    }
+    return { die: 0, face: 0, value: 2 };
+  }
+  function botPick(r) {
+    const p = r.pick;
+    if (p.kind === 'die') return R().completePick(r, botDiePick(r, p));
+    // remove the lowest plain card that is not of the Hero's suit
+    const c = r.deck.filter(k => !k.enh && k.suit !== 'S').sort((a, b) => a.rank - b.rank)[0] || r.deck[0];
+    return R().completePick(r, { card: c.id });
+  }
+  function botRun(seed, opts, out) {
+    const r = R().newRun({ seed, opts });
+    let guard = 0;
+    while (r.at !== 'won' && r.at !== 'lost' && guard++ < 60) {
+      if (r.pick) { if (!botPick(r).ok) R().cancelPick(r); continue; }
+      if (r.at === 'map') { const st = R().stop(r); R().enter(r, st.kind === 'fork' ? (r.hp >= 13 ? 'battle' : 'event') : null); continue; }
+      if (r.at === 'battle') {
+        const s = G.newBattle(R().battleConfig(r));
+        out.reached[r.stage] = (out.reached[r.stage] || 0) + 1;
+        out.hpIn[r.stage] = (out.hpIn[r.stage] || 0) + r.hp;
+        botBattle(s, 30);
+        if (!s.result) s.result = 'lose';
+        R().endBattle(r, s);
+        if (r.at === 'lost') out.diedAt[r.stage] = (out.diedAt[r.stage] || 0) + 1;
+        continue;
+      }
+      if (r.at === 'reward') {
+        const o = r.reward.options.map((x, i) => ({ i, sc: botRewardScore(r, x) })).sort((a, b) => b.sc - a.sc)[0];
+        R().pickReward(r, o.i); continue;
+      }
+      if (r.at === 'shop') {
+        let bought = true;
+        while (bought) {
+          bought = false;
+          const st = r.shop.stock;
+          const order = st.map((x, i) => i).sort((a, b) => ({ heal: 0, relic: 1, die: 2, remove: 3 }[st[a].kind] - { heal: 0, relic: 1, die: 2, remove: 3 }[st[b].kind]));
+          for (const i of order) {
+            const it = st[i];
+            if (it.kind === 'heal' && r.hp > r.maxHp - 4) continue;
+            if (it.kind === 'remove') continue;
+            if (!R().canBuy(r, it) && R().buy(r, i).ok) { if (r.pick) botPick(r); bought = true; out.bought[it.kind] = (out.bought[it.kind] || 0) + 1; break; }
+          }
+        }
+        R().leave(r); continue;
+      }
+      if (r.at === 'event') {
+        if (r.event.outcome) { R().leave(r); continue; }
+        const cs = D.events[r.event.id].choices.filter(c => !R().choiceWhy(r, c));
+        const heal = cs.find(c => c.fx.hp > 0);
+        const c = (r.hp < 14 && heal) || cs.find(c => c.id !== 'leave' && !(c.fx.hp < 0 && r.hp < 12)) || cs[cs.length - 1];
+        out.events[r.event.id + ':' + c.id] = (out.events[r.event.id + ':' + c.id] || 0) + 1;
+        R().choose(r, c.id);
+        continue;
+      }
+    }
+    return r;
+  }
+  function simulateM2(n, opts) {
+    const out = { n, wins: 0, reached: {}, hpIn: {}, diedAt: {}, hpEnd: [], relics: {}, bought: {}, events: {}, battles: [], gold: [] };
+    for (let i = 0; i < n; i++) {
+      const r = botRun(7000 + i * 131, opts, out);
+      out.battles.push(r.stats.battles);
+      r.relics.forEach(id => { out.relics[id] = (out.relics[id] || 0) + 1; });
+      if (r.at === 'won') { out.wins++; out.hpEnd.push(r.hp); }
+      out.gold.push(r.stats.goldEarned);
+    }
+    return out;
+  }
+
+  root.GH_SIM = { runTests, simulate, simulateRun, simulateM2, botRun, botBattle, botTurn };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -44,6 +44,10 @@
   const armyCount = s => s.pieces.filter(p => p.side === 'P').length;
   const ev = (s, t, o) => { s.events.push(Object.assign({ t }, o || {})); };
   const power = (s, p) => def(p).power + (p.buff || 0);
+  const hasRelic = (s, id) => !!(s.relics && s.relics.includes(id));
+  const cardItem = c => ({ rank: c.rank, suit: c.suit, wild: c.enh === 'wild' });
+  const dieItem = d => ({ rank: d.star ? null : faceRank(d.face), suit: d.suit || null, die: true, star: !!d.star });
+  const DEFAULT_FACES = () => [1, 2, 3, 4, 5, 6].map(v => ({ v }));
 
   function pieceValue(p) {
     const v = { hero: 100, footman: 1, rider: 3, mage: 3, golem: 4, champion: 5, ironclad: 6, gryphon: 6, archmage: 6, titan: 7, dragon: 8,
@@ -52,23 +56,61 @@
   }
 
   // ---------- hand evaluation ----------
-  // items: [{rank, suit|null, die?:bool}]
+  // items: [{rank, suit|null, die?, wild? (any suit), star? (any rank, rank null)}]
+  function flushSuit(items) {
+    if (!items.every(i => i.suit)) return null;
+    const fixed = items.filter(i => !i.wild).map(i => i.suit);
+    const s0 = fixed.length ? fixed[0] : items[0].suit;
+    return fixed.every(x => x === s0) ? s0 : null;
+  }
+  const rankScore = h => h.groups.reduce((a, g) => a + g.r * g.c, 0) + (h.top || 0);
   function evaluate(items, opts) {
     opts = opts || {};
-    const H_ = D().hands;
     const n = items.length;
     const nd = items.filter(i => i.die).length;
     if (!n) return { ok: false, why: 'Select cards to form a hand' };
     if (n === nd) return { ok: false, why: 'Play at least one card with your dice' };
     if (nd > (opts.maxDicePerGambit || 2)) return { ok: false, why: 'At most 2 dice per Gambit' };
     if (n > 5) return { ok: false, why: 'A hand is at most 5 cards and dice' };
+    const stars = [];
+    items.forEach((it, k) => { if (it.star) stars.push(k); });
+    if (!stars.length) return classify(items, opts);
+    // a Star face counts as any rank you need: try them all, keep the strongest hand
+    let best = null, first = null;
+    const arr = items.slice();
+    const rec = j => {
+      if (j === stars.length) {
+        const h = classify(arr, opts);
+        if (!first) first = h;
+        if (h.ok && (!best || h.strength > best.strength || (h.strength === best.strength && rankScore(h) > rankScore(best)))) best = h;
+        return;
+      }
+      // two Star faces with the same suit are interchangeable: try each rank pair once
+      const lo = j > 0 && items[stars[j]].suit === items[stars[j - 1]].suit ? arr[stars[j - 1]].rank : 0;
+      for (const r of cand) { if (r < lo) continue; arr[stars[j]] = Object.assign({}, items[stars[j]], { rank: r }); rec(j + 1); }
+    };
+    // ranks worth trying: the ranks already in the hand (pairs, trips, full house), plus, when the
+    // hand is long enough to be a straight, the ranks within 4 of them (Ace counts low too)
+    const fixedR = [...new Set(items.filter(i => !i.star).map(i => i.rank))];
+    let cand = fixedR;
+    if (n >= (opts.straightN || 5)) {
+      const lowR = fixedR.map(r => (r === 14 ? 1 : r));
+      cand = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].filter(r => fixedR.concat(lowR).some(f => Math.abs(f - r) <= 4) || (r === 14 && lowR.some(f => f <= 5)));
+    }
+    rec(0);
+    return best || first;
+  }
+  function classify(items, opts) {
+    const H_ = D().hands;
+    const n = items.length;
+    const nd = items.filter(i => i.die).length;
     const cnt = {};
     items.forEach(i => { cnt[i.rank] = (cnt[i.rank] || 0) + 1; });
     const groups = Object.keys(cnt).map(r => ({ r: +r, c: cnt[r] })).sort((a, b) => b.c - a.c || b.r - a.r);
     const shape = groups.map(g => g.c).join('');
-    const suit0 = items[0].suit;
+    const suit0 = flushSuit(items);
     const flushN = opts.flushN || 5, straightN = opts.straightN || 5;
-    const flush = n >= flushN && items.every(i => i.suit && i.suit === suit0);
+    const flush = n >= flushN && !!suit0;
     let straight = false, top = 0;
     if (n >= straightN && groups.length === n) {
       const rs = items.map(i => i.rank).sort((a, b) => a - b);
@@ -116,7 +158,7 @@
       const cs = cards.filter((c, k) => mask & (1 << k));
       for (const ds of diceSets) {
         if (cs.length + ds.length > 5) continue;
-        const items = cs.map(c => ({ rank: c.rank, suit: c.suit })).concat(ds.map(o => ({ rank: faceRank(o.d.face), suit: null, die: true })));
+        const items = cs.map(cardItem).concat(ds.map(o => dieItem(o.d)));
         const h = evaluate(items, opts);
         if (!h.ok) continue;
         const score = h.groups.reduce((a, g) => a + g.r * g.c, 0) * 0.01 + (h.top || 0) * 0.01 - ds.length * 0.5;
@@ -199,6 +241,7 @@
     delete s.intents[q.id];
     if (q.side === 'P' && q.type !== 'hero') s.lost.push(q.type);
     ev(s, 'destroy', { id: q.id, type: q.type, side: q.side, x: q.x, y: q.y, by: by ? by.type : null });
+    if (by && by.type === 'hero' && by.side === 'P' && q.side === 'E' && hasRelic(s, 'bloodstone')) { ev(s, 'relic', { id: 'bloodstone' }); heal(s, by, 1); }
   }
 
   function damage(s, q, n, by) {
@@ -268,7 +311,8 @@
   function newBattle(cfg) {
     const data = D();
     const enc = data.encounters[cfg.encounter];
-    const opts = Object.assign({}, data.rules, cfg.opts || {});
+    const relics = (cfg.relics || []).slice();
+    const opts = Object.assign({}, data.rules, cfg.opts || {}, ...relics.map(id => (data.relics[id] && data.relics[id].opts) || {}));
     const seed = (cfg.seed >>> 0) || 1;
     const s = {
       v: 1, seed, rng: seed, opts, encId: cfg.encounter, heroType: cfg.hero || 'warlock',
@@ -276,7 +320,8 @@
       pieces: [], stones: [], nextId: 1, deck: [], hand: [], discard: [], dice: [],
       freeMove: true, gambitUsed: false, mulligans: opts.mulligans, charge: 0, pending: [],
       intents: {}, lost: [], legendsUsed: {}, gold: cfg.gold || 0, events: [],
-      stats: { hands: {}, dmgTaken: 0 }, bossArmored: false, enemyQueue: [], cmds: []
+      stats: { hands: {}, dmgTaken: 0 }, bossArmored: false, enemyQueue: [], cmds: [], relics,
+      diceFaces: cfg.dice ? cfg.dice.map(f => f.map(x => Object.assign({}, x))) : Array.from({ length: opts.dice }, DEFAULT_FACES)
     };
     const hero = data.heroes[s.heroType];
     const add = (type, side, at, extra) => {
@@ -289,9 +334,12 @@
     (cfg.army || ['footman', 'footman']).forEach((t, i) => add(t, 'P', spots[i]));
     add(enc.leader[0], 'E', enc.leader[1], { hp: enc.leaderHp, maxHp: enc.leaderHp });
     enc.enemies.forEach(([t, at]) => add(t, 'E', at));
-    let cid = 1;
-    'SHDC'.split('').forEach(suit => { for (let r = 2; r <= 14; r++) s.deck.push({ id: cid++, rank: r, suit }); });
-    for (let i = 0; i < (hero.extraSuitCards || 0); i++) s.deck.push({ id: cid++, rank: 2 + rint(s, 13), suit: hero.suit });
+    if (cfg.deck) s.deck = cfg.deck.map(c => Object.assign({}, c));
+    else {
+      let cid = 1;
+      'SHDC'.split('').forEach(suit => { for (let r = 2; r <= 14; r++) s.deck.push({ id: cid++, rank: r, suit }); });
+      for (let i = 0; i < (hero.extraSuitCards || 0); i++) s.deck.push({ id: cid++, rank: 2 + rint(s, 13), suit: hero.suit });
+    }
     shuffle(s, s.deck);
     startTurn(s, true);
     return s;
@@ -308,14 +356,20 @@
     }
   }
 
+  function rollDie(s, i) {
+    const faces = s.diceFaces[i];
+    let f = faces[rint(s, faces.length)];
+    if (f.v === 1 && !f.star && hasRelic(s, 'bones')) { ev(s, 'relic', { id: 'bones' }); f = faces[rint(s, faces.length)]; }
+    return { face: f.v, suit: f.suit || null, star: !!f.star, used: false };
+  }
   function roll(s) {
-    s.dice = Array.from({ length: s.opts.dice }, () => ({ face: 1 + rint(s, 6), used: false }));
+    s.dice = s.diceFaces.map((f, i) => rollDie(s, i));
     ev(s, 'roll', {});
   }
 
   function startTurn(s, first) {
     s.phase = 'player'; s.freeMove = true; s.gambitUsed = false; s.mulligans = s.opts.mulligans; s.pending = [];
-    s.pieces.forEach(p => { if (p.side === 'P' && def(p).regen) p.armor = true; });
+    s.pieces.forEach(p => { if (p.side === 'P' && def(p).regen) p.armor = true; if (p.buff) p.buff = 0; });
     if (!first && s.turn >= s.opts.fogTurn) {
       const h = heroOf(s);
       ev(s, 'fog', { x: h.x, y: h.y });
@@ -482,20 +536,23 @@
     return row(0).concat(row(1));
   }
 
-  function gambitSteps(s, h) {
-    const g = h.groups;
-    const place = (r, armor, zone, fromPair) => ({ k: 'place', type: rankType(s, r, fromPair), armor, zone });
+  // Steel cards armor the piece summoned for their rank's group.
+  const steelRanks = cards => new Set((cards || []).filter(k => k.enh === 'steel').map(k => k.rank));
+  function gambitSteps(s, h, cards) {
+    const g = h.groups, steel = steelRanks(cards);
+    const place = (r, armor, zone, fromPair) => ({ k: 'place', type: rankType(s, r, fromPair), armor: armor || steel.has(r), zone });
     switch (h.id) {
       case 'high': return [{ k: 'moves', left: 1, used: [], label: 'Order' }];
       case 'pair': return [place(g[0].r, false, 'back', true)];
-      case 'twopair': return [place(g[0].r, false, 'back', true), place(g[1].r, false, 'back', true)];
+      case 'twopair': return [place(g[0].r, false, 'back', true), place(g[1].r, false, 'back', true)]
+        .concat(hasRelic(s, 'crowns') ? [{ k: 'moves', left: 1, used: [], label: 'Order', relic: 'crowns' }] : []);
       case 'trips': return [place(g[0].r, true, 'home')];
       case 'straight': return [{ k: 'moves', left: 5, used: [], label: 'Charge' }];
       case 'fullhouse': return [place(g[0].r, true, 'home'), place(g[1].r, false, 'back')];
       case 'quads': {
         const L = D().legends[rankType(s, g[0].r)];
         if (s.legendsUsed[L]) return [Object.assign(place(g[0].r, true, 'home'), { note: 'Legend already summoned' })];
-        return [{ k: 'place', type: L, armor: !!def(L).armor, zone: 'home', legend: true }];
+        return [{ k: 'place', type: L, armor: !!def(L).armor || steel.has(g[0].r), zone: 'home', legend: true }];
       }
       case 'flush': return castSpell(s, D().suits[h.suit].t1);
       case 'sflush': return castSpell(s, D().suits[h.suit].t2);
@@ -588,10 +645,12 @@
   }
 
   // What a Gambit would do, for the combo preview (no side effects).
-  function describeGambit(s, h) {
+  function describeGambit(s, h, cards) {
     const N = t => def(t).name;
-    const g = h.groups, warns = [];
-    let text = '', squares = [], ghost = null, armor = false;
+    const g = h.groups, warns = [], steel = steelRanks(cards);
+    let text = '', squares = [], ghost = null, armor = false, tpl = null;
+    const pc = (type, arm) => ({ type, armor: !!arm || !!def(type).armor || (type === 'rider' && hasRelic(s, 'banner')) });
+    const vars = {};
     const room = s.opts.maxArmy - armyCount(s);
     const roomCheck = (n, zone) => {
       squares = placeSquares(s, zone);
@@ -601,15 +660,19 @@
     };
     switch (h.id) {
       case 'high': text = 'Order — one of your pieces makes an extra move'; break;
-      case 'pair': ghost = rankType(s, g[0].r, true); text = 'Recruit — summon a ' + N(ghost) + ' on your back row'; roomCheck(1, 'back'); break;
-      case 'twopair': ghost = rankType(s, g[0].r, true); text = 'Muster — summon a ' + N(ghost) + ' and a ' + N(rankType(s, g[1].r, true)); roomCheck(2, 'back'); break;
-      case 'trips': ghost = rankType(s, g[0].r); armor = true; text = 'Elite Recruit — an armored ' + N(ghost) + ' in rows 1–2'; roomCheck(1, 'home'); break;
+      case 'pair': ghost = rankType(s, g[0].r, true); vars.a = pc(ghost, steel.has(g[0].r)); tpl = 'Recruit — summon {a} on your back row';
+        text = 'Recruit — summon a ' + N(ghost) + ' on your back row'; roomCheck(1, 'back'); break;
+      case 'twopair': ghost = rankType(s, g[0].r, true); vars.a = pc(ghost, steel.has(g[0].r)); vars.b = pc(rankType(s, g[1].r, true), steel.has(g[1].r));
+        tpl = 'Muster — summon {a} and {b}'; text = 'Muster — summon a ' + N(ghost) + ' and a ' + N(vars.b.type); roomCheck(2, 'back'); break;
+      case 'trips': ghost = rankType(s, g[0].r); armor = true; vars.a = pc(ghost, true); tpl = 'Elite Recruit — {a} in rows 1–2';
+        text = 'Elite Recruit — an armored ' + N(ghost) + ' in rows 1–2'; roomCheck(1, 'home'); break;
       case 'straight': text = 'Charge — up to 5 different pieces each make one move'; break;
-      case 'fullhouse': ghost = rankType(s, g[0].r); armor = true; text = 'Warband — an armored ' + N(ghost) + ' and a ' + N(rankType(s, g[1].r)); roomCheck(2, 'home'); break;
+      case 'fullhouse': ghost = rankType(s, g[0].r); armor = true; vars.a = pc(ghost, true); vars.b = pc(rankType(s, g[1].r), steel.has(g[1].r));
+        tpl = 'Warband — {a} and {b}'; text = 'Warband — an armored ' + N(ghost) + ' and a ' + N(vars.b.type); roomCheck(2, 'home'); break;
       case 'quads': {
         const base = rankType(s, g[0].r), L = D().legends[base];
-        if (s.legendsUsed[L]) { ghost = base; armor = true; text = 'Legend used this battle — an armored ' + N(base) + ' instead'; }
-        else { ghost = L; text = 'Legend — summon the ' + N(L); }
+        if (s.legendsUsed[L]) { ghost = base; armor = true; vars.a = pc(base, true); tpl = 'Legend used this battle — {a} instead'; text = 'Legend used this battle — an armored ' + N(base) + ' instead'; }
+        else { ghost = L; vars.a = pc(L, steel.has(g[0].r)); tpl = 'Legend — summon {a}'; text = 'Legend — summon the ' + N(L); }
         roomCheck(1, 'home'); break;
       }
       case 'flush': case 'sflush': {
@@ -619,7 +682,9 @@
         break;
       }
     }
-    return { text, warns, squares, ghost, armor };
+    if (vars.a) armor = vars.a.armor;
+    const extra = h.id === 'twopair' && hasRelic(s, 'crowns') ? 'crowns' : null;
+    return { text, tpl, vars, warns, squares, ghost, armor, extra };
   }
 
   // ---------- commands ----------
@@ -645,6 +710,7 @@
         if (!st && !s.freeMove) return fail('Free move already used');
         const m = moves(s, p).find(o => o.x === c.x && o.y === c.y);
         if (!m) return fail('Illegal move');
+        if (st && st.label === 'Charge' && hasRelic(s, 'drums')) p.buff = 1;
         doMove(s, p, m);
         if (st) { st.used.push(p.id); st.left--; } else s.freeMove = false;
         return OK;
@@ -656,7 +722,7 @@
         if (cards.some(k => !k)) return fail('Card not in hand');
         const dice = (c.dice || []).map(i => s.dice[i]);
         if (dice.some(d => !d || d.used)) return fail('Die not available');
-        const items = cards.map(k => ({ rank: k.rank, suit: k.suit })).concat(dice.map(d => ({ rank: faceRank(d.face), suit: null, die: true })));
+        const items = cards.map(cardItem).concat(dice.map(dieItem));
         const h = evaluate(items, s.opts);
         if (!h.ok) return fail(h.why);
         s.gambitUsed = true;
@@ -664,17 +730,21 @@
         s.discard.push(...cards);
         dice.forEach(d => { d.used = true; });
         const hero = D().heroes[s.heroType];
-        const gain = cards.filter(k => k.suit === hero.suit).length;
+        const gain = cards.filter(k => k.suit === hero.suit || k.enh === 'wild').length;
         if (gain) { const before = s.charge; s.charge = Math.min(hero.cost, s.charge + gain); if (s.charge > before) ev(s, 'charge', { amount: s.charge - before }); }
         s.stats.hands[h.id] = (s.stats.hands[h.id] || 0) + 1;
         ev(s, 'gambit', { hand: h.id, name: h.name, gambit: h.gambit, strength: h.strength, suit: h.suit });
-        s.pending.push(...gambitSteps(s, h));
+        const gild = 2 * cards.filter(k => k.enh === 'gilded').length;
+        if (gild) { s.gold += gild; ev(s, 'gold', { amount: gild, why: 'Gilded cards' }); }
+        const tre = hasRelic(s, 'treasury') ? cards.filter(k => k.suit === 'D' || k.enh === 'wild').length : 0;
+        if (tre) { s.gold += tre; ev(s, 'gold', { amount: tre, why: 'Treasury' }); }
+        s.pending.push(...gambitSteps(s, h, cards));
         return OK;
       }
       case 'place': {
         if (!st || st.k !== 'place') return fail('Nothing to place');
         if (!placeSquares(s, st.zone).some(q => q.x === c.x && q.y === c.y)) return fail('Not a valid square');
-        const p = { id: s.nextId++, type: st.type, side: 'P', x: c.x, y: c.y, armor: !!st.armor || !!def(st.type).armor };
+        const p = { id: s.nextId++, type: st.type, side: 'P', x: c.x, y: c.y, armor: !!st.armor || !!def(st.type).armor || (st.type === 'rider' && hasRelic(s, 'banner')) };
         s.pieces.push(p);
         if (st.legend) s.legendsUsed[st.type] = true;
         ev(s, 'summon', { id: p.id, type: p.type, side: 'P', x: p.x, y: p.y, armor: p.armor });
@@ -734,7 +804,7 @@
         if (st) return fail('Finish the current action first');
         if (s.gambitUsed) return fail('Mulligan comes before your Gambit');
         if (s.mulligans <= 0) return fail('No Mulligan left this turn');
-        s.dice.forEach(d => { d.face = 1 + rint(s, 6); d.used = false; });
+        s.dice = s.dice.map((d, i) => rollDie(s, i));
         s.mulligans--;
         ev(s, 'roll', { reroll: true });
         return OK;
@@ -755,6 +825,6 @@
     W, H, inside, sqName, parseSq, rankLabel, faceRank, cheb,
     newBattle, act, enemyStep, evaluate, findHands, moves, describeGambit,
     placeSquares, targetSquares, upcomingSpawns, traceShot, heroOf, leaderOf, byId, pieceAt,
-    def, isLeader, armyCount, power, pieceValue
+    def, isLeader, armyCount, power, pieceValue, cardItem, dieItem, hasRelic, rand, rint, shuffle, DEFAULT_FACES
   };
 })(typeof window !== 'undefined' ? window : globalThis);

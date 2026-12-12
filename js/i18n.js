@@ -6,7 +6,8 @@ window.GH_I18N = (() => {
 
   // English originals of every display field, taken before anything is swapped.
   const FIELDS = { pieces: ['name', 'text', 'tag'], hands: ['name', 'gambit', 'text'], suits: ['name', 'school'],
-    spells: ['name', 'text', 'ask'], encounters: ['name', 'kind'], heroes: ['name'] };
+    spells: ['name', 'text', 'ask'], encounters: ['name', 'kind'], heroes: ['name'],
+    relics: ['name', 'text'], enhancements: ['name', 'text'], dieUps: ['name', 'text'], events: ['name', 'text', 'ct', 'out'] };
   const EN = {};
   for (const [grp, keys] of Object.entries(FIELDS)) {
     EN[grp] = {};
@@ -62,10 +63,55 @@ window.GH_I18N = (() => {
     },
     encounters: {
       raid: { name: 'Набег гоблинов', kind: 'Бой' },
+      wolves: { name: 'Волчья стая', kind: 'Бой' },
+      archers: { name: 'Строй лучников', kind: 'Бой' },
+      warcamp: { name: 'Военный лагерь', kind: 'Бой' },
+      shamans: { name: 'Круг шаманов', kind: 'Бой' },
+      patrol: { name: 'Дозор огра', kind: 'Бой' },
       elite: { name: 'Отряд огра', kind: 'Элита' },
+      hunt: { name: 'Охота волчьего вожака', kind: 'Элита' },
       boss: { name: 'Король гоблинов', kind: 'Босс' }
     },
-    heroes: { warlock: { name: 'Чернокнижник' } }
+    heroes: { warlock: { name: 'Чернокнижник' } },
+    relics: {
+      banner: { name: 'Знамя кавалерии', text: 'Призванные тобой всадники появляются в броне.' },
+      crowns: { name: 'Две короны', text: 'Две пары дают ещё 1 свободный ход.' },
+      coin: { name: 'Монета игрока', text: 'У тебя 2 муллигана за ход.' },
+      discipline: { name: 'Железная дисциплина', text: 'Пехотинцы становятся Чемпионами на 5-м ряду, а не на 6-м.' },
+      ink: { name: 'Тайные чернила', text: 'Для флеша хватит 4 карт.' },
+      road: { name: 'Короткий путь', text: 'Для стрита хватит 4 карт.' },
+      bloodstone: { name: 'Кровавый камень', text: 'Твой Герой лечится на 1 за каждого бойца, которого уничтожает сам.' },
+      bones: { name: 'Счастливые кости', text: 'Кубик, выпавший на 1, один раз перебрасывается сам.' },
+      drums: { name: 'Боевые барабаны', text: 'Фигуры, которые ходят во время Натиска, получают +1 к Силе до конца хода.' },
+      treasury: { name: 'Казна', text: '+1 золото за каждую сыгранную карту ♦.' }
+    },
+    enhancements: {
+      gilded: { name: 'Позолоченная', text: '+2 золота, когда её играешь.' },
+      steel: { name: 'Стальная', text: 'Фигура, призванная с её помощью, получает броню.' },
+      wild: { name: 'Дикая', text: 'Считается картой любой масти.' }
+    },
+    dieUps: {
+      loaded: { name: 'Утяжелённая грань', text: 'Замени значение одной грани на любое.' },
+      suited: { name: 'Грань с мастью', text: 'Грань получает масть, и с ней можно собрать флеш.' },
+      star: { name: 'Звёздная грань', text: 'Грань считается любым нужным рангом.' }
+    },
+    events: {
+      gambler: { name: 'Игрок', text: 'Ухмыляющийся гоблин трясёт стаканчик. «Брось свой кубик, Чернокнижник. Четыре и выше — приз твой. Меньше — расплатишься кровью».',
+        ct: { roll: 'Бросить первый кубик судьбы: реликвия на 4–6 или звезде, −5 HP на 1–3', leave: 'Уйти' },
+        out: { ok: 'Кубик ложится высоко. Гоблин ругается и отдаёт реликвию.', bad: 'Низко. Гоблин хохочет, и его нож находит тебя.', leave: 'Ты встаёшь из-за стола. Гоблин пожимает плечами и ищет другого простака.' } },
+      shrine: { name: 'Разрушенное святилище', text: 'Старый алтарь зарос мхом. Среди подношений блестят монеты, а воздух всё ещё тёплый.',
+        ct: { pray: 'Помолиться: вылечить 6 HP', loot: 'Забрать подношения: +10 золота, −4 HP' },
+        out: { pray: 'Тебя наполняет тепло.', loot: 'Монеты жгут руки, но тратятся как обычные.' } },
+      deserter: { name: 'Гоблин-дезертир', text: 'Гоблин с мешком добычи умоляет не выдавать его Вождю. Он знает наёмника, который ищет работу.',
+        ct: { hire: 'Заплатить 5 золота: Голем вступает в твою армию', rob: 'Отобрать добычу: +6 золота', leave: 'Отпустить его' },
+        out: { hire: 'Голем, громыхая, встаёт в твой строй.', rob: 'Он убегает, лишившись кошелька.', leave: 'Он кланяется и скрывается в кустах.' } },
+      forge: { name: 'Кузница гнома', text: 'Гном-кузнец предлагает свою наковальню. «Сталь для твоей колоды — или переплавлю ненужную карту».',
+        ct: { steel: 'Помочь у горна (−3 HP): добавить стальную карту', melt: 'Переплавить карту: убрать её из колоды', leave: 'Уйти' },
+        out: { steel: 'В колоду ложится новая карта со стальной кромкой.', melt: 'Карта сворачивается в пламени.', leave: 'Гном возвращается к своему молоту.' } },
+      campfire: { name: 'Тихий костёр', text: 'Безопасное место для отдыха. У огня кто-то оставил точильный камень.',
+        ct: { rest: 'Отдохнуть: вылечить 8 HP', carve: 'Подточить кубики: утяжелённая грань' },
+        out: { rest: 'Ты спишь, а к утру силы возвращаются.', carve: 'Ты вырезаешь на кости новую грань.' } }
+    }
   };
 
   // UI strings. Key = the English text in game.js / index.html; {x} are filled in by t().
@@ -120,7 +166,7 @@ window.GH_I18N = (() => {
     'Victory': 'Победа', 'Defeat': 'Поражение', 'Enemy turn': 'Ход врага', 'Enemies act in the numbered order.': 'Враги действуют по порядку номеров.',
     'Order': 'Приказ', 'Charge': 'Натиск', 'Legend': 'Легенда', 'Summon': 'Призыв', 'Gambit played': 'Гамбит сыгран',
     'You still have your free move. Then End turn.': 'Остался свободный ход. Потом — конец хода.',
-    'End your turn when ready.': 'Заверши ход, когда будешь готов.', 'Pick a hand': 'Собери комбинацию',
+    'End your turn when ready.': 'Заверши ход, когда захочешь.', 'Pick a hand': 'Собери комбинацию',
     'Tap cards, and dice as wild ranks. You can make:': 'Выбери карты (кубики — джокеры):',
     'Not a hand yet': 'Пока не комбинация', '+{n} Soul Drain charge.': '+{n} к заряду Похищения души.',
     'Unused dice: +{n} gold.': 'Неиспользованные кубики: +{n} золота.', 'You already played a Gambit this turn.': 'В этом ходу гамбит уже сыгран.',
@@ -178,7 +224,56 @@ window.GH_I18N = (() => {
     'Playtest log — all {n} battles in this browser': 'Журнал теста — все бои в этом браузере: {n}',
     'Won {w} of {b}': 'Побед: {w} из {b}', ' · average {a} turns per win': ' · в среднем {a} хода на победу',
     '. The design doc asks which hands get played in M1: this is that log.': '. Диздок спрашивает, какие комбинации играют в M1, — это и есть тот журнал.',
-    'Reset log': 'Сбросить журнал', 'Log cleared': 'Журнал сброшен', 'Next: {e}': 'Дальше: {e}', 'Replay this battle': 'Переиграть бой', 'New game': 'Новая игра'
+    'Reset log': 'Сбросить журнал', 'Log cleared': 'Журнал сброшен', 'Next: {e}': 'Дальше: {e}', 'Replay this battle': 'Переиграть бой', 'New game': 'Новая игра',
+    // M2: the run
+    'Run': 'Забег', 'Relics': 'Реликвии', ' (stop {a} of {b})': ' (остановка {a} из {b})', 'Run resumed on turn {n}': 'Забег продолжен с хода {n}',
+    'Start a new run — 7 stops': 'Новый забег — 7 остановок', 'Start a new run': 'Новый забег', 'A new run replaces your saved one.': 'Новый забег заменит сохранённый.',
+    'Continue run · stop {a} of {b} · {hp} HP': 'Продолжить забег · остановка {a} из {b} · {hp} HP', 'Practice one battle': 'Тренировка: один бой',
+    'Quit to title (run is saved)': 'В главное меню (забег сохранён)', 'Run, stop {a} of {b}': 'Забег, остановка {a} из {b}', 'Title screen': 'Главное меню',
+    '<b>A run</b> is 7 stops on the road to the Goblin King: battles, an elite, a shop, and two forks where you pick a battle or an event. After each battle, pick 1 of 3 rewards: a relic, a recruit, an enhanced card or a die upgrade. The game saves at every stop and every turn.':
+      '<b>Забег</b> — 7 остановок на пути к Королю гоблинов: бои, элитный бой, лавка и две развилки, где ты выбираешь бой или событие. После каждого боя выбери 1 награду из 3: реликвию, рекрута, улучшенную карту или улучшение кубика. Игра сохраняется на каждой остановке и каждом ходу.',
+    'The road to the Goblin King': 'Путь к Королю гоблинов', 'Starting Army:': 'Стартовая армия:', 'View deck': 'Колода', 'Die {n}': 'Кубик {n}',
+    'Battle': 'Бой', 'Elite battle': 'Элитный бой', 'Shop': 'Лавка', 'Boss': 'Босс', 'Battle or Event': 'Бой или событие', 'or': 'или',
+    'always gives a relic': 'всегда даёт реликвию', 'Relics, die upgrades, healing, card removal': 'Реликвии, улучшения кубиков, лечение, удаление карт',
+    'Fight: {e}': 'В бой: {e}', 'Event: {e}': 'Событие: {e}', 'Enter the shop': 'Зайти в лавку', 'Face {e}': 'Сразиться: {e}', 'won on turn {n}': 'победа на ходу {n}',
+    'A battle pays gold and a reward. An event is a short choice, with no fight.': 'Бой приносит золото и награду. Событие — короткий выбор без боя.',
+    'Won on turn {t} · Hero {hp}/{max} HP': 'Победа на ходу {t} · Герой {hp}/{max} HP',
+    'Pick 1 of 3 rewards': 'Выбери 1 награду из 3', 'The elite drops a relic: pick 1 of 3': 'Элита оставляет реликвию: выбери 1 из 3',
+    'Relic: {r}': 'Реликвия: {r}', '{e} card: {c}': '{e} карта: {c}', 'Added to your deck.': 'Добавляется в колоду.',
+    'Recruit: {p}': 'Рекрут: {p}', 'Joins your starting Army for every battle.': 'Вступает в стартовую армию на каждый бой.',
+    'Die upgrade: {u}': 'Улучшение кубика: {u}', 'You pick the face.': 'Грань выбираешь ты.',
+    'Remove a card': 'Убрать карту', 'Take one card out of your deck for good.': 'Навсегда убрать одну карту из колоды.',
+    'Heal {n} HP': 'Вылечить {n} HP', 'Patch up your Hero.': 'Подлатать Героя.',
+    'A goblin peddler spreads out his wares. Prices are in gold.': 'Гоблин-торговец раскладывает товар. Цены в золоте.',
+    'Leave the shop': 'Уйти из лавки', 'Sold': 'Продано', 'Continue': 'Дальше',
+    'You rolled {v}.': 'Выпало: {v}.', 'a Star': 'звезда', 'an Ace (1)': 'туз (1)', 'Lucky Bones re-rolled a 1.': 'Счастливые кости перебросили единицу.',
+    'New relic: {r} — {x}': 'Новая реликвия: {r} — {x}', 'New card: {c} ({e})': 'Новая карта: {c} ({e})',
+    'No relics left to win: +{n} gold instead.': 'Реликвий больше нет: вместо неё +{n} золота.',
+    'New value for that face:': 'Новое значение грани:', 'Tap the face to change, then its new value. 1 counts as an Ace.': 'Нажми на грань, затем выбери новое значение. 1 — это туз.',
+    'Tap the face that will carry {s}.': 'Нажми на грань, которая получит масть: {s}.', 'Tap the face that becomes a Star.': 'Нажми на грань, которая станет звездой.',
+    'Apply': 'Применить', 'Back': 'Назад', 'Star face': 'Звёздная грань', 'Face {v}': 'Грань {v}', 'a Star (any rank)': 'звезда (любой ранг)',
+    'Tap the card to take out of your deck for good. A thinner deck draws your best cards more often.': 'Нажми на карту, которую уберёшь навсегда. В тонкой колоде лучшие карты приходят чаще.',
+    'Remove {c}': 'Убрать {c}', 'Pick a card': 'Выбери карту', 'Your deck': 'Твоя колода', 'Card enhancements': 'Улучшения карт',
+    'The Goblin King falls. You finished the run with {hp} HP.': 'Король гоблинов пал. Забег пройден, у Героя {hp} HP.',
+    'Your Hero fell at stop {a} of {b}: {e}, turn {t}.': 'Твой Герой пал на остановке {a} из {b}: {e}, ход {t}.',
+    'Run over': 'Забег окончен', 'Battles won {w} · average {a} turns · gold earned {g} · seed {s}': 'Побед в боях {w} · в среднем {a} хода · золота заработано {g} · сид {s}',
+    'Hands played this run': 'Комбинации за забег', 'Retry the last battle (playtest)': 'Переиграть последний бой (тест)',
+    'No relics yet. Win battles and visit the shop to find them.': 'Реликвий пока нет. Побеждай в боях и загляни в лавку.',
+    'Lucky Bones re-rolls a 1': 'Счастливые кости перебрасывают единицу', 'Bloodstone heals your Hero': 'Кровавый камень лечит Героя',
+    'Twin Crowns: +1 extra move.': 'Две короны: +1 ход.', '+{n} gold.': '+{n} золота.',
+    'Twin Crowns: move one of your pieces once more. Tap a piece, then a square.': 'Две короны: подвинь одну из своих фигур ещё раз. Нажми на фигуру, затем на клетку.',
+    'a {p}': '{p}', 'an {p}': '{p}', 'an armored {p}': '{p} в броне',
+    'Recruit — summon {a} on your back row': 'Вербовка — призыв на заднюю линию: {a}', 'Muster — summon {a} and {b}': 'Сбор — призыв: {a} и {b}',
+    'Elite Recruit — {a} in rows 1–2': 'Элитная вербовка — {a}, ряды 1–2', 'Warband — {a} and {b}': 'Боевой отряд — {a} и {b}',
+    'Legend used this battle — {a} instead': 'Легенда уже была в этом бою — вместо неё {a}', 'Legend — summon {a}': 'Легенда — призыв: {a}',
+    // run messages
+    'Already at full HP': 'HP и так полное', 'Not enough gold': 'Не хватает золота', 'Not enough HP': 'Не хватает HP',
+    'Your deck is already at its smallest': 'Колода уже минимального размера', 'Your starting Army is full': 'Стартовая армия заполнена',
+    'Pick a die face': 'Выбери грань кубика', 'Pick a new value': 'Выбери новое значение', 'That face already shows this value': 'У этой грани уже такое значение',
+    'That face already has this suit': 'У этой грани уже эта масть', 'That face is already a Star': 'Эта грань уже звёздная',
+    'Choose Battle or Event': 'Выбери бой или событие', 'Finish your choice first': 'Сначала закончи выбор', 'Not on the map': 'Ты не на карте',
+    'No reward to pick': 'Нет награды', 'No such reward': 'Нет такой награды', 'No event choice to make': 'Нечего выбирать', 'No such choice': 'Нет такого варианта',
+    'Nothing to leave': 'Нечего покидать', 'Nothing to pick': 'Нечего выбирать', 'The shop is closed': 'Лавка закрыта'
   };
 
   // Engine messages (fixed English) -> Russian.
@@ -202,7 +297,7 @@ window.GH_I18N = (() => {
     'Not a valid square': 'Сюда нельзя', 'Nothing to target': 'Нет цели', 'Not a valid target': 'Неподходящая цель', 'Nothing to skip': 'Нечего пропускать',
     'Not charged yet': 'Ещё не заряжено', 'No enemy unit to target': 'Нет вражеского бойца для цели',
     'Mulligan comes before your Gambit': 'Муллиган — только до гамбита', 'No Mulligan left this turn': 'Муллиган в этом ходу уже использован',
-    'Unknown command': 'Неизвестная команда', 'unused dice': 'неиспользованные кубики'
+    'Unknown command': 'Неизвестная команда', 'unused dice': 'неиспользованные кубики', 'Gilded cards': 'позолоченные карты', 'Treasury': 'Казна'
   };
   const RU_PATTERNS = [
     [/^Pick 1–(\d+) cards to redraw$/, 'Выбери от 1 до $1 карт для замены'],
