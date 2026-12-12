@@ -15,11 +15,11 @@
 <meta name="claude:search" content="Gambit Hand is a playable roguelite prototype where you play poker hands to summon and command chess pieces on a small 5 by 6 board against a goblin horde. Pick cards and wild dice to form pairs, straights and flushes, read the enemy's numbered intent arrows, and defeat the Warlord. A card-battler and chess tactics game in a dark tavern style with pixel lettering.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Handjet:wght@500&family=Jersey+10&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#16110e;--panel:#211913;--panel2:#2b211a;--line:#45352a;--ink:#efe4cc;--mut:#b3a387;
 --you:#ecdfc2;--blue:#3f74c9;--rust:#c4552b;--brown:#5b2f1c;--S:#a383f0;--H:#e8505a;--D:#f0a62e;--C:#25b9a5;
---gold:#f3c64a;--atk:#ff4d3d;--steel:#8fb6dd;--px:'Jersey 10',ui-monospace,Menlo,monospace;
+--gold:#f3c64a;--atk:#ff4d3d;--steel:#8fb6dd;--px:'Jersey 10','Handjet',ui-monospace,Menlo,monospace;
 --sym:'Noto Sans Symbols 2','Segoe UI Symbol','Apple Symbols','DejaVu Sans',sans-serif;--sans:system-ui,-apple-system,'Segoe UI',sans-serif}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -30,6 +30,25 @@ h1,h2,h3{font-weight:400;line-height:1.05;margin:0}
 a{color:var(--gold)}
 #app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px) minmax(0,1fr);gap:24px;max-width:1280px;margin:0 auto;padding:10px 16px 24px;align-items:start}
 @media(max-width:1020px){#app{grid-template-columns:minmax(0,1fr);max-width:500px}#col{order:-1}}
+/* side sheets: on phones and tablets the reference and log panels slide in from the edges */
+.handle,#scrim{display:none}
+@media(max-width:1020px){
+  #left,#right{position:fixed;top:0;bottom:0;z-index:26;width:min(86vw,380px);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:calc(6px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s;visibility:hidden;box-shadow:0 0 50px #000}
+  #left{left:0;transform:translateX(-102%);border-right:2px solid #5a4330}
+  #right{right:0;transform:translateX(102%);border-left:2px solid #5a4330}
+  .sheet-left #left,.sheet-right #right{transform:none;visibility:visible;transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+  #scrim{display:block;position:fixed;inset:0;z-index:25;background:#0008;border:0;padding:0}
+  #scrim[hidden]{display:none}
+  .handle{display:flex;align-items:center;gap:6px;position:fixed;top:calc(50% - 60px);z-index:24;height:120px;width:24px;padding:0;border:2px solid #5a4330;background:#2b211a;color:var(--gold);font:17px/1 var(--px);cursor:pointer;justify-content:center;box-shadow:0 4px 14px #000a}
+  .handle span{writing-mode:vertical-rl;white-space:nowrap;letter-spacing:.5px}
+  #hLeft{left:0;border-left:0;border-radius:0 10px 10px 0}
+  #hLeft span{transform:rotate(180deg)}
+  #hRight{right:0;border-right:0;border-radius:10px 0 0 10px}
+  .handle{transition:left .26s cubic-bezier(.2,.8,.2,1),right .26s cubic-bezier(.2,.8,.2,1)}
+  .sheet-left #hLeft{left:min(86vw,380px);z-index:27}
+  .sheet-right #hRight{right:min(86vw,380px);z-index:27}
+  #board{width:min(100% - 52px,420px,calc((100dvh - 455px) * 5 / 6))}
+}
 #col{display:flex;flex-direction:column;gap:8px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:8px}
 .panel h3{font-size:22px;margin-bottom:8px;color:var(--gold)}
@@ -209,6 +228,9 @@ button:focus-visible{outline:3px solid #7fd3ff;outline-offset:2px}
 .box .mut{color:var(--mut);font-size:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row .btn{flex:1 1 auto}
+.langsw{display:flex;justify-self:end;gap:0;border:2px solid #5a4330;border-radius:8px;overflow:hidden;margin-bottom:-6px}
+.langsw button{min-height:34px;min-width:46px;border:0;background:#1a130f;color:var(--mut);font:19px/1 var(--px);cursor:pointer}
+.langsw button.on{background:#5a4330;color:var(--ink)}
 .fanart{position:relative;height:120px;margin:4px auto 0;width:260px}
 .fanart .face{width:64px;height:90px;left:calc(50% - 32px + var(--i) * 38px);top:calc(14px + var(--i) * var(--i) * 4px);transform:rotate(calc(var(--i) * 9deg));animation:none;color:var(--S)}
 .fanart .face .r{font-size:30px}.fanart .face .s{font-size:16px;top:24px}.fanart .face .b{font-size:34px}
@@ -228,7 +250,7 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
 #toast.on{opacity:1;transform:translateX(-50%)}
 .shake{animation:shake .32s}
 @keyframes shake{20%{transform:translate(var(--a),calc(var(--a) * -.5))}40%{transform:translate(calc(var(--a) * -1),calc(var(--a) * .5))}60%{transform:translate(calc(var(--a) * .6),0)}80%{transform:translate(calc(var(--a) * -.4),0)}}
-@media (max-width:520px){#app{padding:calc(8px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}#board{width:min(100%,calc((100dvh - 472px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 5 / 6))}#info{font-size:13px;min-height:0;padding:5px 8px}#ability .lbl{display:none}.die{width:42px;height:42px;padding:7px}#dice{gap:8px;padding-right:2px}#dicerow .btn.small{padding:0 8px}#prev{min-height:0;padding:6px 10px}#top{gap:2px}}
+@media (max-width:520px){#app{padding:calc(8px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}#board{width:min(100% - 52px,calc((100dvh - 472px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 5 / 6))}#info{font-size:13px;min-height:0;padding:5px 8px}#ability .lbl{display:none}.die{width:42px;height:42px;padding:7px}#dice{gap:8px;padding-right:2px}#dicerow .btn.small{padding:0 8px}#prev{min-height:0;padding:6px 10px}#chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px;scroll-padding:0 10px}#chips::-webkit-scrollbar{display:none}.chip{flex:none;white-space:nowrap}#top{gap:2px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -259,7 +281,7 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
         <button class="btn small" id="menuBtn">Menu</button>
       </div>
       <div class="r2">
-        <div class="hpb you"><span>Hero</span><div class="bar"><i id="heroBar"></i></div><span id="heroHp">20</span></div>
+        <div class="hpb you"><span id="heroLbl">Hero</span><div class="bar"><i id="heroBar"></i></div><span id="heroHp">20</span></div>
         <div id="turnbox"><b id="turn">Turn 1</b><span id="fog">Fog in 8</span></div>
         <div class="hpb foe"><span id="foeHp">5</span><div class="bar"><i id="foeBar"></i></div><span id="foeName">Warlord</span></div>
       </div>
@@ -289,25 +311,29 @@ details summary{cursor:pointer;font-size:21px;min-height:32px}
 
   <aside id="right" class="side">
     <div class="panel">
-      <h3>Warlock <span style="color:var(--S)">♠</span></h3>
-      <p style="margin:0">Every ♠ card you play in a Gambit adds 1 charge. At 6, Soul Drain destroys any enemy unit and heals your Hero 1. It costs no cards and does not use your Gambit.</p>
-      <div class="stats" style="margin-top:10px"><span>Deck <b id="deckN">0</b></span><span>Discard <b id="discN">0</b></span><span>Army <b id="armyN">0</b>/8</span></div>
+      <h3 id="heroName">Warlock <span style="color:var(--S)">♠</span></h3>
+      <p style="margin:0" id="heroText">Every ♠ card you play in a Gambit adds 1 charge. At 6, Soul Drain destroys any enemy unit and heals your Hero 1. It costs no cards and does not use your Gambit.</p>
+      <div class="stats" style="margin-top:10px"><span><span id="deckL">Deck</span> <b id="deckN">0</b></span><span><span id="discL">Discard</span> <b id="discN">0</b></span><span><span id="armyL">Army</span> <b id="armyN">0</b>/8</span></div>
     </div>
     <div class="panel">
-      <h3>Battle log</h3>
+      <h3 id="logH">Battle log</h3>
       <ul id="log"></ul>
     </div>
     <div class="panel">
-      <h3>Playtest tools</h3>
-      <p style="margin:0 0 8px">Keys: <b>Enter</b> play · <b>E</b> end turn · <b>M</b> mulligan · <b>Esc</b> clear.</p>
-      <p style="margin:0"><a href="tests.html">Engine tests and balance simulator</a></p>
+      <h3 id="toolsH">Playtest tools</h3>
+      <p style="margin:0 0 8px" id="keys">Keys: <b>Enter</b> play · <b>E</b> end turn · <b>M</b> mulligan · <b>Esc</b> clear.</p>
+      <p style="margin:0"><a href="tests.html" id="testsLink">Engine tests and balance simulator</a></p>
     </div>
   </aside>
 </div>
+<button class="handle" id="hLeft" aria-controls="left" aria-expanded="false"><span>Gambits</span></button>
+<button class="handle" id="hRight" aria-controls="right" aria-expanded="false"><span>Log</span></button>
+<button id="scrim" hidden aria-label="Close"></button>
 <div id="modal" hidden></div>
 <div id="toast" role="status"></div>
-<script src="js/data.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/game.js"></script>
+<script src="js/data.js?v=7"></script>
+<script src="js/i18n.js?v=7"></script>
+<script src="js/engine.js?v=7"></script>
+<script src="js/game.js?v=7"></script>
 </body>
 </html>
