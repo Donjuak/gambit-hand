@@ -17,6 +17,7 @@
   function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : (typeof d === 'object' ? Object.assign({}, d, v) : v); } catch (e) { return d; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
 
+  const VERSION = 'version_3';
   const DEF_OPTS = { handSize: 7, dice: 2, pairsLow: false, fogTurn: 9 };
   let OPTS = load('gh-opts', DEF_OPTS);
   let SOUND = load('gh-sound', true);
@@ -196,6 +197,7 @@
   function render() {
     if (!S) return;
     renderPreview(); renderTop(); renderHL(); renderPieces(); renderIntents(); renderDice(); renderButtons(); renderHand(); renderSide();
+    placeHandles();
   }
 
   function renderTop() {
@@ -659,6 +661,7 @@
         <p class="mut" style="margin-top:8px">${esc(t('These are the open questions from the design doc, so you can feel each option in play.'))}</p>
       </details>
       <div class="row"><button class="btn" data-act="help">${esc(t('How to play'))}</button>${S && !S.result ? `<button class="btn" data-act="resume">${esc(t('Back to battle'))}</button>` : ''}</div>
+      <p class="mut ver">${VERSION}</p>
     </div>`);
   }
   function readOpts() {
@@ -691,7 +694,7 @@
     screen = menuScreen;
     const run = RUN && RUN.list.length > 1 ? t('Run, battle {a} of {b}', { a: RUN.stage + 1, b: RUN.list.length }) : t('Single battle');
     openModal(`<div class="box">${langRow()}<h2>${esc(t('Menu'))}</h2>
-      <p class="mut">${esc(t('Seed {s}', { s: RUN ? RUN.seed : '—' }))} · ${esc(run)}</p>
+      <p class="mut">${esc(t('Seed {s}', { s: RUN ? RUN.seed : '—' }))} · ${esc(run)} · ${VERSION}</p>
       <div class="row"><button class="btn main" data-act="resume">${esc(t('Resume'))}</button><button class="btn" data-act="help">${esc(t('How to play'))}</button></div>
       <div class="row"><button class="btn" data-act="restart">${esc(t('Restart this battle'))}</button><button class="btn" data-act="sound">${esc(t(SOUND ? 'Sound: on' : 'Sound: off'))}</button></div>
       <div class="row"><button class="btn" data-act="title">${esc(t('Quit to title'))}</button></div></div>`);
@@ -763,6 +766,17 @@
 
   // ---------- side sheets (phones and tablets) ----------
   const SHEET_MQ = matchMedia('(max-width: 1020px)');
+  // Keep the edge handles level with rows 4–5 of the board (centred on the A5/A4 line).
+  let handleRaf = 0;
+  function placeHandles() {
+    if (handleRaf || !SHEET_MQ.matches) return;
+    handleRaf = requestAnimationFrame(() => {
+      handleRaf = 0;
+      const r = $('board').getBoundingClientRect(), h = $('hLeft').offsetHeight || 120;
+      const top = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height * 2 / 6 - h / 2));
+      $('hLeft').style.top = $('hRight').style.top = top + 'px';
+    });
+  }
   function setSheet(side) {
     const open = SHEET_MQ.matches ? side : null;
     document.body.classList.toggle('sheet-left', open === 'left');
@@ -777,7 +791,11 @@
     $('hLeft').addEventListener('click', () => { audio(); setSheet(sheetOpen() === 'left' ? null : 'left'); });
     $('hRight').addEventListener('click', () => { audio(); setSheet(sheetOpen() === 'right' ? null : 'right'); });
     $('scrim').addEventListener('click', () => setSheet(null));
-    SHEET_MQ.addEventListener('change', () => setSheet(null));
+    SHEET_MQ.addEventListener('change', () => { setSheet(null); placeHandles(); });
+    addEventListener('scroll', placeHandles, { passive: true });
+    addEventListener('resize', placeHandles);
+    if (window.visualViewport) visualViewport.addEventListener('resize', placeHandles);
+    document.fonts?.ready.then(placeHandles);
     // swipe a sheet back toward its edge to close it
     ['left', 'right'].forEach(side => {
       const el = $(side);
